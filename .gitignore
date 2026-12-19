@@ -1,0 +1,37 @@
+# Environnements Python
+.venv/
+.venv-build/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Build de l'agent (PyInstaller)
+build/
+dist/
+*.spec
+
+# Données du serveur : base, configuration avec secrets (mot de passe, jeton, sel)
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+server.json
+*.log
+
+# Certificats et clés
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Exports d'audit (ne jamais publier les données d'une entreprise)
+*.zip
+rapport*.html
+
+# Éditeurs et système
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

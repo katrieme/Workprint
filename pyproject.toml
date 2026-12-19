@@ -1,0 +1,31 @@
+[project]
+name = "workprint"
+version = "1.0.0"
+description = "Cartographie des usages informatiques d'une PME avant un audit : agent Windows + serveur d'analyse"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+
+# Pas de paquet installable : l'agent (agent/) et le serveur (server/) ont chacun leurs dépendances.
+# Ce fichier configure les outils de développement.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Using .httpx. with .starlette.testclient."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv-build", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = [
+    "E501",    # longues lignes de texte (messages en français) acceptées
+    "SIM105",  # try/except/pass plus lisible ici que contextlib.suppress
+    "SIM108",
+    "B008",    # Depends() dans les signatures : convention FastAPI
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["workprint_agent", "workprint_server"]
