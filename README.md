@@ -35,18 +35,10 @@ utilisés, combien de temps, quels services en ligne, et surtout **quelles tâch
 étiquette et analyse ces données pour produire une **base factuelle avant l'audit**, au lieu de
 déclaratif et d'entretiens à l'aveugle.
 
-```
- Postes Windows                          Serveur de la PME (Windows, Linux ou Docker)
-┌──────────────────────┐   HTTPS/HTTP   ┌───────────────────────────────────────────┐
-│ WorkprintAgent.exe   │  jeton d'enrôl.│ API d'ingestion → SQLite                   │
-│ • fenêtre active     │ ─────────────▶ │ Étiquetage (catalogue + manuel)            │
-│ • inactivité/verrou. │  lots / 60 s   │ Analyses : temps, SaaS, séquences,         │
-│ • connexions réseau  │  file locale   │   copier-coller, procédures de clics       │
-│ • copies (compteur)  │  si hors ligne │ Dashboard web + rapport imprimable + CSV   │
-│ • clics (option)     │                └───────────────────────────────────────────┘
-│ minimisation locale  │
-└──────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
+  <img src="docs/architecture-light.svg" width="100%" alt="Architecture : l'agent WorkprintAgent.exe minimise les données sur chaque poste Windows et les envoie en HTTPS, par lots, au serveur de la PME (API d'ingestion, base SQLite, étiquetage, analyses, dashboard).">
+</picture>
 
 ## Ce que ça produit
 
