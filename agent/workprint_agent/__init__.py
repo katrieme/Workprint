@@ -1,1 +1,1 @@
-"""Workprint - agent de cartographie des usages (Windows)."""
+"""Workprint.exe : collecte, icône et tableau de bord sur un seul PC."""

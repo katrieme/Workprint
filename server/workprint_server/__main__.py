@@ -1,88 +1,104 @@
-"""CLI du serveur Workprint.
+"""Tableau de bord Workprint, sans l'agent (pour la démo et le développement).
 
-python -m workprint_server init [--org "Nom PME"] [--password ...]
-python -m workprint_server run
-python -m workprint_server set-password
-python -m workprint_server demo [--agents 12 --days 10]
+python -m workprint_server demo     charge l'audit de démonstration (demo --liste : les autres profils)
+python -m workprint_server run      sert le tableau de bord sur http://127.0.0.1:8765 et affiche
+                                    l'adresse d'ouverture (avec la clé locale) ; --open l'ouvre
+python -m workprint_server url      dit comment ouvrir le tableau de bord
+
+En usage normal, c'est Workprint.exe (l'agent) qui sert le tableau de bord et l'ouvre depuis son icône.
 """
 
 from __future__ import annotations
 
 import argparse
-import getpass
+import contextlib
+import io
 import logging
-import sys
 
-from .config import ServerConfig, data_dir, hash_password
+from .config import DURATIONS, data_dir, database_path, local_key
+from .db import Database
+
+PORT = 8765
+
+
+def url(port: int = PORT) -> str:
+    """Adresse d'ouverture du serveur de développement lancé par `run` (contient la clé locale)."""
+    return f"http://127.0.0.1:{port}/ouvrir?k={local_key()}"
+
+
+def running_port() -> int | None:
+    """Port du tableau de bord de Workprint.exe, s'il en a écrit un dans le dossier des données."""
+    try:
+        port = int((data_dir() / "port.txt").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+    return port if 1 <= port <= 65535 else None
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="workprint_server")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p_init = sub.add_parser("init", help="créer la configuration (jeton, mot de passe admin)")
-    p_init.add_argument("--org", default=None)
-    p_init.add_argument("--password", default=None)
-    p_init.add_argument("--port", type=int, default=8765)
-    p_init.add_argument("--host", default="0.0.0.0")
-    p_init.add_argument("--clicks", action="store_true", help="activer la capture des clics")
-    sub.add_parser("run", help="démarrer le serveur")
-    sub.add_parser("set-password", help="changer le mot de passe administrateur")
-    p_demo = sub.add_parser("demo", help="charger des données de démonstration")
-    p_demo.add_argument("--agents", type=int, default=12)
-    p_demo.add_argument("--days", type=int, default=10)
+    p_run = sub.add_parser("run", help="servir le tableau de bord")
+    p_run.add_argument("--port", type=int, default=PORT)
+    p_run.add_argument("--open", action="store_true", help="ouvrir le navigateur")
+    p_demo = sub.add_parser("demo", help="charger l’audit de démonstration (efface les données)")
+    p_demo.add_argument("profil", nargs="?", default="comptable", help="profil fictif (voir --liste)")
+    p_demo.add_argument("--liste", action="store_true", help="lister les profils")
+    sub.add_parser("url", help="dire comment ouvrir le tableau de bord")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    if args.cmd == "init":
-        try:
-            cfg, secrets_ = ServerConfig.initialize(admin_password=args.password, org_name=args.org)
-        except FileExistsError as exc:
-            print(f"Configuration déjà présente : {exc}")
-            return 1
-        cfg.data["port"], cfg.data["host"] = args.port, args.host
-        cfg.policy["collect_clicks"] = args.clicks
-        cfg.save()
-        print(f"Configuration créée dans {data_dir() / 'server.json'}")
-        print(f"  Utilisateur admin : {secrets_['admin_user']}")
-        if not args.password:
-            print(f"  Mot de passe admin : {secrets_['admin_password']}   (à noter, il n'est pas stocké en clair)")
-        print(f"  Jeton d'enrôlement des agents : {secrets_['enroll_token']}")
+    if args.cmd == "url":
+        port = running_port()
+        if port:
+            print("Ouvre le tableau de bord depuis l’icône Workprint (ou Workprint.exe --ouvrir).")
+            print(f"Il est servi sur http://127.0.0.1:{port}")
+        else:
+            print(
+                "Workprint.exe ne tourne pas. Tableau de bord de développement : python -m workprint_server run --open"
+            )
         return 0
 
-    cfg = ServerConfig()
-    if args.cmd == "set-password":
-        pw = getpass.getpass("Nouveau mot de passe : ")
-        if len(pw) < 10 or pw != getpass.getpass("Confirmer : "):
-            print("Mot de passe trop court (10 caractères min.) ou différent.")
-            return 1
-        cfg.data["admin_password_hash"] = hash_password(pw)
-        cfg.save()
-        print("Mot de passe mis à jour.")
-        return 0
-
+    db = Database(database_path())
     if args.cmd == "demo":
-        from .demo import seed
+        from .demo import PROFILS, seed
 
-        seed(cfg, agents=args.agents, days=args.days)
+        if args.liste or args.profil not in PROFILS:
+            if not args.liste:
+                print(f"Profil inconnu : {args.profil}")
+            for key, p in PROFILS.items():
+                print(f"  {key:<13} {p.name} : {p.story}")
+            return 0 if args.liste else 1
+        current = db.settings()
+        if current.get("status") not in (None, "setup") and not current.get("demo"):
+            print(f"Un vrai audit est enregistré dans {data_dir()} : la démo l’effacerait.")
+            print('Choisis un autre dossier : $env:WORKPRINT_DATA = "$PWD\\data"')
+            return 1
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            profil = seed(db, profil=args.profil)
+        n = len(db.query("SELECT DISTINCT date(t0, 'unixepoch', 'localtime') FROM focus"))
+        duration = DURATIONS.get(db.settings().get("duration"), "quelques jours")
+        name = "" if args.profil == "comptable" else f" « {profil.name} »"
+        print(
+            f"Démo{name} chargée : un audit fictif de {duration}, dont {n} jour{'s' if n > 1 else ''} d’activité inventée."
+        )
+        print(f"Données : {data_dir()}")
+        print("Pour l’ouvrir : python -m workprint_server run --open")
         return 0
 
     import uvicorn
 
     from .app import create_app
 
-    ssl = {}
-    if cfg.get("ssl_certfile") and cfg.get("ssl_keyfile"):
-        ssl = {"ssl_certfile": cfg["ssl_certfile"], "ssl_keyfile": cfg["ssl_keyfile"]}
-    uvicorn.run(
-        create_app(cfg),
-        host=cfg.get("host", "0.0.0.0"),
-        port=int(cfg.get("port", 8765)),
-        proxy_headers=True,
-        log_level="info",
-        **ssl,
-    )
+    print(f"Tableau de bord : {url(args.port)}")
+    if args.open:
+        import webbrowser
+
+        webbrowser.open(url(args.port))
+    uvicorn.run(create_app(db, local_key(), args.port), host="127.0.0.1", port=args.port, log_level="warning")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

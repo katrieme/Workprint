@@ -1,0 +1,77 @@
+/* Commun à toutes les pages : gabarit, navigation, titres, cartes et listes. Chargé avant la feuille de la page. */
+body{margin:0}
+/* Titres rendus en h1/h2/h3 pour la structure, avec l'apparence de la classe qui les accompagne */
+.hx{margin:0;font:inherit;letter-spacing:inherit;color:inherit}
+/* Lu par les lecteurs d'écran, invisible à l'écran */
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.g{overflow-x:clip;font-family:'Geist','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;background:#F5F5F7;color:#121216;min-height:100vh;box-sizing:border-box;-webkit-font-smoothing:antialiased;padding:0 56px 64px}
+.g *{box-sizing:border-box}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding-top:28px}.nav .brand{justify-self:start}.nav .tools{justify-self:end}
+.brand{color:#121216;text-decoration:none;display:flex;gap:10px;align-items:center;font-weight:600;font-size:20px;letter-spacing:-.02em}
+.pills{display:flex;gap:2px;padding:5px;border-radius:999px;border:1px solid #DADBE0;background:#fff}
+.pills a{padding:10px 20px;border-radius:999px;color:#5F6470;text-decoration:none;font-size:15px}
+.pills a.on{color:#121216;box-shadow:0 0 0 1px #121216;font-weight:500}
+.tools{display:flex;gap:22px;align-items:center;font-size:15px}
+.tools a{color:#121216;text-decoration:none;display:flex;gap:8px;align-items:center}
+.tools a.set{padding:10px 16px;border-radius:999px;font-size:15px}.tools a.set.on{box-shadow:0 0 0 1px #121216;font-weight:500}
+h1{margin:22px 0 0;font-weight:500;font-size:68px;line-height:1.04;letter-spacing:-.045em}
+.ldg{display:inline;color:#858A97}
+h2{margin:0;font-weight:500;font-size:28px;letter-spacing:-.03em}
+kbd{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid #DADBE0;background:#F5F5F7}
+.ld{text-wrap:nowrap;white-space:nowrap;margin:0;text-align:left;font-weight:500;font-size:clamp(1.875rem,4vw,3.625rem);line-height:1.06;letter-spacing:-.04em;color:#121216}
+.ld mark{color:#0A68DC;background:#E4EEFB;padding:0 .18em;border-radius:.2em}
+.bl{position:relative;margin:30px -56px 0}
+.bl>svg{display:block;width:100%;height:250px}
+.bl .pt{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #0A68DC;transform:translate(-50%,-50%);box-shadow:0 0 0 8px rgba(10,104,220,.18);animation:ptp 2.2s ease-out infinite}@keyframes ptp{0%{box-shadow:0 0 0 0 rgba(10,104,220,.45)}70%{box-shadow:0 0 0 16px rgba(10,104,220,0)}100%{box-shadow:0 0 0 0 rgba(10,104,220,0)}}@media (prefers-reduced-motion:reduce){.pt{animation:none}}
+.bl .pl{position:absolute;transform:translate(-50%,-100%);padding:8px 16px;border-radius:999px;font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:13px;white-space:nowrap;background:#fff;border:1px solid #DADBE0;color:#121216}
+.bl .pl.b{background:#0A68DC;border-color:#0A68DC;color:#fff}
+.bl .nw{position:absolute;top:0;bottom:0;width:1px;background:rgba(10,104,220,.45)}
+.cc{text-align:center}
+.cc .ld{text-align:center;display:inline-block;margin-top:56px}
+.cc .ld mark{background:none;padding:0}
+.sb{margin:30px -56px 0;padding:34px 56px 40px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.sc{background:#fff;border-radius:24px;padding:24px 26px 26px;box-shadow:0 1px 0 rgba(18,18,22,.04),0 18px 40px -22px rgba(10,60,160,.35);min-width:0}
+.sc .t{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:500;letter-spacing:-.01em}
+.sc .t em{font-style:normal;font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11.5px;color:#5F6470}
+.sc .bg{font-size:44px;letter-spacing:-.04em;font-weight:500;margin:14px 0 4px;line-height:1}
+.sc .bg small{font-size:17px;color:#6B7080;letter-spacing:0;font-weight:400;margin-left:6px}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:44px}
+.sl h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:500;letter-spacing:-.01em;margin:0 0 6px;padding-bottom:14px;border-bottom:1px solid rgba(18,18,22,.14)}
+.sl h2 a{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11.5px;color:#0A68DC;font-weight:400;text-decoration:none}
+.sr{display:grid;grid-template-columns:1fr auto 54px 14px;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid rgba(18,18,22,.08);font-size:14.5px}
+.sr .h{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;text-align:right;color:#121216;font-size:13px}
+.sr .d{width:9px;height:9px;border-radius:50%;background:#0A68DC}
+@keyframes wa{0%,100%{opacity:.18}14%{opacity:1}46%{opacity:.18}}.wa1,.wa2,.wa3{animation:wa 2.4s ease-in-out infinite}.wa2{animation-delay:.22s}.wa3{animation-delay:.44s}@media (prefers-reduced-motion:reduce){.wa1,.wa2,.wa3{animation:none}}
+.ax{position:absolute;top:100%;transform:translateX(-50%);margin-top:8px;font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11px;color:#6B7080}
+.cp{display:inline-flex;align-items:center;gap:8px;padding:7px 13px 7px 8px;border-radius:999px;font-size:14px;background:#fff;color:#121216;box-shadow:0 0 0 1px #DADBE0;white-space:nowrap}
+.cp.on{background:#fff;color:#0A68DC;box-shadow:0 0 0 1.5px #0A68DC;font-weight:500}
+.tx{font-size:14.5px;color:#5F6470;margin-top:8px;line-height:1.45}
+.mt{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11px;color:#6B7080}
+.mono{font-family:'Geist Mono',ui-monospace,Consolas,monospace}
+.otx{color:#A84C14}
+.arw{color:#6B7080;font-size:13px}.arw2{color:#6B7080}
+.tag{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11px;color:#0A68DC;background:#E8F1FD;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.bt{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-size:15px;text-decoration:none;white-space:nowrap;background:#fff;color:#121216;border:1px solid #DADBE0}
+button.bt{font:inherit;font-size:15px;cursor:pointer}
+button.cp{font:inherit;font-size:14px;border:0;cursor:pointer}
+.bt.p{background:#0A68DC;color:#fff;border-color:#0A68DC}
+.tg{display:inline-block;width:38px;height:22px;border-radius:999px;background:#D6D8DE;position:relative;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tg:not(.on){box-shadow:inset 0 0 0 1px #8A8F9C}
+.tg.on{background:#0A68DC}.tg.on::after{left:19px}
+.lr{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #E6E7EB;font-size:14px}
+.lr i{width:10px;height:10px;border-radius:3px;display:block}
+.lr>span:last-child{font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:12.5px}
+.hz{position:absolute;top:0;bottom:0}
+.hz .tp{position:absolute;left:50%;transform:translate(-50%,-100%);opacity:0;pointer-events:none;transition:opacity .15s;background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 0 0 1px #DADBE0,0 18px 40px -18px rgba(10,60,160,.45);white-space:nowrap;font-size:13px;z-index:5}
+.hz .tp b{display:block;font-weight:500;font-size:15px;margin-top:2px}
+.hz .tp em{display:block;font-style:normal;font-family:'Geist Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:11px;color:#5F6470}
+.hz .dt{position:absolute;left:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #0A68DC;transform:translate(-50%,-50%);opacity:0;transition:opacity .15s}
+.hz.l0 .tp{left:0;transform:translate(0,-100%)}
+.hz.r0 .tp{left:auto;right:0;transform:translate(0,-100%)}
+.hz.r1 .tp{left:auto;right:6px;transform:translate(0,-100%)}
+.hz:hover{background:linear-gradient(180deg,rgba(10,104,220,.07),rgba(10,104,220,0))}
+.hz:hover .tp,.hz:hover .dt{opacity:1}
+.ca{display:flex;justify-content:center;gap:10px;margin-top:26px}
+.mk{display:inline-block;width:9px;height:9px;border-radius:50%;background:#0A68DC;flex:none}
+.mk.k{background:#D9661F}

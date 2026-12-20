@@ -1,0 +1,21 @@
+/* Rapport imprimable : les pages des aperçus, à taille réelle */
+body.wp-report{margin:0;background:#E9EAEE}
+body.wp-report .g{padding:32px 0;display:flex;flex-direction:column;align-items:center;gap:28px;background:transparent;min-height:auto}
+body.wp-report .zq-pw{width:720px;height:auto;min-height:1018px;overflow:visible}
+body.wp-report .zq-pp{height:auto;min-height:1018px}
+body.wp-report .zq-pp{transform:none}
+/* Écran étroit (aperçu dans Données, téléphone) : les pages sont réduites, jamais coupées */
+@media screen and (max-width:780px){body.wp-report .g{padding:16px 0;gap:16px}body.wp-report .zq-pw{zoom:.85}}
+@media screen and (max-width:660px){body.wp-report .zq-pw{zoom:.7}}
+@media screen and (max-width:540px){body.wp-report .zq-pw{zoom:.56}}
+@media screen and (max-width:430px){body.wp-report .zq-pw{zoom:.47}}
+@media screen and (max-width:360px){body.wp-report .zq-pw{zoom:.42}}
+@page{size:A4;margin:0}
+@media print{
+  body.wp-report{background:#fff}
+  body.wp-report .g{padding:0;gap:0}
+  body.wp-report .zq-pw{width:210mm;height:296.9mm;min-height:0;box-shadow:none;border-radius:0;break-after:page;overflow:hidden}
+  body.wp-report .zq-pw:last-child{break-after:auto}
+  body.wp-report .zq-pp{width:210mm;height:296.9mm;min-height:0;padding:16mm 19mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

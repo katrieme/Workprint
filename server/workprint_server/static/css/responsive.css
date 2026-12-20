@@ -1,0 +1,169 @@
+/* Écrans plus étroits que la maquette (1440 px) : fenêtre à moitié d'écran, portable, tablette, téléphone.
+Chargé après les autres feuilles. Les !important ne servent qu'à reprendre la main sur des grilles
+écrites dans le HTML (style="grid-template-columns:…"). */
+
+/* Étiquettes de la frise près d'un bord : alignées sur ce bord (toutes largeurs) */
+.bl .pl.e{transform:translate(calc(-100% + 12px),-100%)}
+.bl .pl.s{transform:translate(-12px,-100%)}
+.bl .ax{white-space:nowrap}
+.bl .ax.s{transform:translateX(-8px)}
+.bl .ax.e{transform:translateX(calc(-100% + 8px))}
+/* Bulles d'aide de la courbe : jamais hors de l'écran, même cachées */
+.bl{overflow-x:clip}
+/* Titres de blocs et filtres : passent à la ligne plutôt que de déborder */
+.w5qh,.w5qs,.zq-sh,.zq-chips,.dh{flex-wrap:wrap}
+.w5qs{row-gap:6px}
+.kc2 span{white-space:nowrap}
+div:has(>.wp-dur){flex-wrap:wrap;row-gap:8px}
+/* Aperçu du rapport : la fenêtre ne dépasse jamais l'écran */
+.zq-mo{width:auto;max-width:1040px;margin-left:16px;margin-right:16px}
+@media (min-width:1072px){.zq-mo{margin-left:auto;margin-right:auto;width:1040px}}
+.zq-tr .zq-ap{min-width:0}
+.zq-tr .zq-ap>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zq-tj{min-width:0}
+/* Très grand écran : le contenu reste à 1600 px, la courbe et le bandeau vont d'un bord à l'autre */
+@media (min-width:1601px){
+  .g{--sd:max(56px,calc((100vw - 1488px)/2));padding-left:var(--sd);padding-right:var(--sd)}
+  .bl,.wp-banner{margin-left:calc(-1*var(--sd));margin-right:calc(-1*var(--sd))}
+  .wp-banner{padding-left:var(--sd);padding-right:var(--sd)}
+  .sb{margin-left:-56px;margin-right:-56px}
+}
+
+/* -- Portable : jusqu'à 1200 px ------------------------------------------------------------- */
+@media (max-width:1200px){
+  .g{padding:0 32px 56px}
+  .wp-banner{margin:0 -32px;padding:10px 32px}
+  .bl{margin-left:-32px;margin-right:-32px}
+  .sb{margin-left:-32px;margin-right:-32px;padding-left:32px;padding-right:32px}
+  .pills a{padding:10px 16px}
+  .zq-hd,.zq-rw{grid-template-columns:30px minmax(0,1fr) 170px 130px 120px 136px 32px;gap:14px;padding-left:20px;padding-right:20px}
+  .zq-px{gap:28px;padding:8px 20px 26px 64px}
+  .zq-rr{grid-template-columns:200px 100px minmax(0,1fr) 190px;gap:16px}
+  .zq-da{flex-wrap:wrap;margin-left:4px;margin-right:4px}
+  .zq-cr{grid-template-columns:90px 80px minmax(0,1fr) 150px;padding:13px 20px}
+  .w5hh,.w5hrw{grid-template-columns:96px minmax(0,1fr) 70px 150px;gap:14px}
+  .w5hr em{display:none!important}
+  .w5hl{flex-wrap:wrap;row-gap:4px}
+  /* « Le plus de changements » : lu par les lecteurs d'écran, sans élargir la ligne */
+  .w5hb{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .dy .dv{font-size:26px}
+}
+@media (min-width:1001px) and (max-width:1200px){
+  .k2 .kn,.k2 .kg span,.w5qs span{white-space:nowrap}
+  .k2 .kg{flex-wrap:wrap;row-gap:6px}
+}
+
+/* -- Moitié d'écran, tablette : jusqu'à 1000 px ------------------------------------------- */
+@media (max-width:1000px){
+  .nav{grid-template-columns:1fr auto;row-gap:18px}
+  .nav .pills{grid-column:1/-1;grid-row:2;justify-self:stretch}
+  .pills a{flex:1;text-align:center;white-space:nowrap;padding:10px 8px}
+  .sb{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sb>:last-child:nth-child(odd){grid-column:1/-1}
+  .sb>[style*="span 2"]{grid-column:1/-1!important}
+  .wp-start>.sc:last-child{grid-column:1/-1}
+  .wp-set{align-items:start}
+  .ld{white-space:normal;text-wrap:balance}
+  .sl{grid-template-columns:minmax(0,1fr);gap:40px}
+  /* Vue d'ensemble */
+  .zq-hd,.zq-rw{grid-template-columns:30px minmax(0,1fr) 150px 120px 110px 28px;gap:12px}
+  .zq-rw>.zq-sp,.zq-hd>:nth-child(6){display:none!important}
+  .zq-px{grid-template-columns:minmax(0,1fr);gap:20px;padding:8px 20px 24px}
+  .zq-two{grid-template-columns:minmax(0,1fr)!important}
+  .zq-rr{grid-template-columns:170px minmax(0,1fr) 150px;gap:14px}
+  .zq-rr>:nth-child(2){display:none!important}
+  .zq-rl2{display:flex;margin-top:6px;font-size:13.5px;font-weight:400}
+  /* Données */
+  .zq-dg{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .zq-dg>:last-child:nth-child(odd){grid-column:1/-1}
+  .zq-ct{grid-template-columns:minmax(0,1fr)}
+  .zq-cp{min-height:340px}
+  .zq-nv{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* Jour par jour */
+  .dg{gap:10px}
+  .dy .dv{font-size:22px}
+  .dy .dv small{display:block;margin:2px 0 0}
+  .df{flex-wrap:wrap;gap:4px}
+  /* Aujourd'hui : heure par heure */
+  .w5hh,.w5hrw{grid-template-columns:76px minmax(0,1fr) 120px;gap:12px}
+  .w5hh>:nth-child(3),.w5hrw>:nth-child(3){display:none!important}
+  /* Boîtes de dialogue et champs */
+  .wp-dlg{width:calc(100% - 32px);max-width:520px;margin:12vh auto 0}
+  .wp-text{width:100%;max-width:320px}
+}
+
+/* -- Téléphone : jusqu'à 700 px ------------------------------------------------------------ */
+@media (max-width:700px){
+  .g{padding:0 16px 40px}
+  .wp-banner{margin:0 -16px;padding:10px 16px;font-size:12.5px}
+  .bl{margin-left:-16px;margin-right:-16px}
+  .sb{margin-left:-16px;margin-right:-16px;padding:24px 16px 28px;grid-template-columns:minmax(0,1fr)}
+  .nav{padding-top:18px}
+  .pills{overflow-x:auto;scrollbar-width:none}
+  .pills::-webkit-scrollbar{display:none!important}
+  .pills a{flex:none;padding:9px 11px;font-size:13.5px}
+  .bl.wp-frise{margin-left:0;margin-right:0}
+  h1{font-size:40px}
+  .ld{white-space:normal;text-wrap:balance;font-size:28px}
+  h2{font-size:23px}
+  .bl>svg{height:190px}
+  /* Frise : seulement aujourd'hui et les bouts */
+  .bl .ax{display:none!important}
+  .bl .ax.now,.bl .ax.end{display:block!important}
+  .bl .pl{font-size:11.5px;padding:6px 11px}
+  .cc+.bl .pl.e{top:28px!important}
+  .ca{flex-wrap:wrap}
+  /* Vue d'ensemble : une ligne par trajet, les chiffres en dessous */
+  .zq-hd{display:none!important}
+  .zq-rw{grid-template-columns:22px minmax(0,1fr) 26px;row-gap:8px;padding:14px 14px}
+  .zq-rw>.zq-tm,.zq-rw>.zq-fq{grid-column:2/3}
+  .zq-rw>.zq-cv{grid-row:1;grid-column:3}
+  .zq-px{padding:6px 14px 20px}
+  .zq-tr{grid-template-columns:minmax(0,1fr) 56px 64px!important}
+  .zq-two .zq-cd:last-child .zq-tr{grid-template-columns:minmax(0,1fr) 64px!important}
+  .zq-chips{position:relative}
+  .zq-tw{position:static}
+  .zq-mn{left:0;right:auto;min-width:0;width:min(320px,calc(100vw - 32px))}
+  .zq-tr>i{display:none!important}
+  .zq-rr{grid-template-columns:minmax(0,1fr);row-gap:8px}
+  .zq-rr.zq-hd2{display:none!important}
+  /* Données */
+  .zq-dg,.zq-nv{grid-template-columns:minmax(0,1fr)}
+  .zq-cr{grid-template-columns:86px minmax(0,1fr);padding:12px 14px}
+  .zq-cr>:nth-child(2),.zq-cr>:nth-child(4){display:none!important}
+  .zq-tb{height:150px}.zq-tb .zq-tb{height:100%}.zq-tb .zq-tb>*{transform:scale(.72)}
+  .wp-text,.cp .wp-num{font-size:16px}
+  /* Jour par jour : une carte par ligne */
+  .dg{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .dy.fu{display:none}
+  .dfs{display:block}
+  .sr[style*="70px 1fr 74px 64px"]{grid-template-columns:56px minmax(0,1fr) 64px!important}
+  .sr[style*="70px 1fr 74px 64px"]>:nth-child(4){display:none!important}
+  /* Aujourd'hui */
+  .w5hh,.w5hrw{grid-template-columns:40px minmax(0,1fr);gap:4px 10px}
+  .w5hh>:nth-child(n+3),.w5hrw>:nth-child(3){display:none!important}
+  /* le total de l'heure passe sous les cases */
+  .w5hrw{height:auto;padding:3px 0 5px}
+  .w5hrw>.w5hr{grid-column:2;font-size:12px}
+  .w5qh{align-items:flex-start;gap:10px}
+  .sr[style*="150px 1fr 70px 56px"]{grid-template-columns:minmax(0,1fr) 70px 50px!important}
+  .sr[style*="150px 1fr 70px 56px"]>:nth-child(2){display:none!important}
+  .g>footer{flex-direction:column;align-items:flex-start!important;gap:12px!important}
+  .sr[style*="140px 14px 1fr"]{grid-template-columns:120px 12px minmax(0,1fr)!important}
+  /* Démarrage et Paramètres : niveaux et liste de ce qui est noté, l'un sous l'autre */
+  .sc>div[style*="repeat(3,1fr)"]{grid-template-columns:minmax(0,1fr)!important}
+  .sc>[style*="grid-auto-flow:column"]{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important;grid-template-rows:none!important}
+}
+
+/* Bulles de la courbe sur téléphone : étroites, et alignées sur le bord pour les trois premières et dernières heures */
+@media (max-width:700px){
+  .bl .hz.l1 .tp{left:6px;transform:translate(0,-100%)}
+  .bl .hz.r2 .tp{left:auto;right:6px;transform:translate(0,-100%)}
+  .hz .tp{white-space:normal;width:max-content;max-width:160px}
+}
+@media (max-width:480px){
+  .dg{grid-template-columns:minmax(0,1fr)!important}
+  /* onglets sur deux lignes plutôt qu'une bande à faire défiler */
+  .pills{flex-wrap:wrap;justify-content:center;overflow:visible;border-radius:24px}
+  .pills a{flex:1 1 auto;padding:8px 10px}
+}

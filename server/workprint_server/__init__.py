@@ -1,1 +1,3 @@
-"""Workprint - serveur central d'agrégation, d'étiquetage et d'analyse."""
+"""Workprint : base locale, analyse et tableau de bord."""
+
+__version__ = "2.0.0"

@@ -1,65 +1,101 @@
-# Workprint et le RGPD : check-list avant déploiement
+# Workprint et la vie privée
 
-> Ce document est une aide pratique, pas un avis juridique. Pour un déploiement chez un client,
-> faites valider le dispositif par son DPO ou son conseil.
+> Ce document est une aide pratique, pas un avis juridique. En cas de doute, demandez à un DPO ou
+> à un conseil.
 
-## Pourquoi c'est encadré
+## Le principe
 
-Mesurer l'activité des salariés sur leur poste est un **traitement de données personnelles**,
-même en mode pseudonymisé. Le RGPD et le Code du travail exigent :
+Workprint tourne sur **un seul PC** et mesure le travail de **la personne qui l'utilise**. C'est
+elle qui l'installe, choisit ce qui est noté et lance l'audit. Tout reste sur l'ordinateur : pas de
+serveur, pas de compte, pas d'envoi sur internet. Le tableau de bord n'est joignable que depuis ce
+PC (127.0.0.1, avec une clé locale tirée au hasard). Seule exception : pour nommer les sites, Workprint
+demande leur nom au serveur DNS habituel du PC, comme le fait déjà le navigateur.
 
-| Exigence | Ce que Workprint fait | Ce que l'entreprise doit faire |
-|---|---|---|
-| **Finalité déterminée** (art. 5 RGPD) | Finalité affichée sur chaque poste | La formuler précisément (« préparer l'audit de transformation numérique »), sans l'élargir à l'évaluation individuelle |
-| **Minimisation** | Pas de frappe clavier, de contenu, de capture d'écran ; titres expurgés ; libellés de clics limités aux boutons, menus et onglets | Ne pas activer les options inutiles (titres complets, clics) |
-| **Durée limitée** | Période d'audit, arrêt automatique, purge serveur (`retention_days`, 120 j par défaut) | Fixer des dates courtes (2 à 4 semaines suffisent) et désinstaller à la fin |
-| **Information individuelle** (art. 13 RGPD, L1222-4 C. trav.) | Écran d'information au premier lancement, menu « Ce qui est collecté » | Envoyer aussi la note d'information ci-dessous **avant** l'installation |
-| **Consultation du CSE** (L2312-38 C. trav., entreprises de 50 salariés et plus) | — | Informer et consulter le CSE avant la mise en œuvre |
-| **Base légale** | — | En pratique l'**intérêt légitime** de l'employeur. Le consentement d'un salarié est rarement considéré comme libre : l'écran « J'accepte » est un **accord de participation** qui rend le refus possible sans conséquence, ce qui renforce la proportionnalité, mais ne remplace pas la base légale |
-| **Registre des traitements** (art. 30) | — | Ajouter le traitement au registre |
-| **AIPD** (art. 35) | — | Recommandée, et quasi obligatoire en mode nominatif ou avec la capture des clics : la CNIL liste la surveillance de l'activité des salariés parmi les traitements qui exigent une analyse d'impact |
-| **Droits des personnes** | Pause, retrait de l'accord avec effacement automatique, bouton « Effacer » côté admin, export CSV | Désigner un contact et répondre sous un mois |
-| **Sécurité** (art. 32) | Jeton d'enrôlement, mot de passe admin haché, HTTPS possible, données dans un dossier réservé aux administrateurs | Activer HTTPS si le réseau n'est pas de confiance ; limiter l'accès au dashboard |
+## Les trois niveaux
 
-## Mode A (pseudonymisé) ou mode B (nominatif) ?
+| Niveau | Ce qui est noté |
+|---|---|
+| **Essentiel** | logiciels utilisés et temps passé, passages d'un logiciel à l'autre, nombre de copier-coller, temps passé à taper (sans le texte), corrections juste après un collage |
+| **Détaillé** (par défaut) | Essentiel, plus : titre des fenêtres et fichiers ouverts, sites visités, boutons cliqués |
+| **Complet** | Détaillé, plus : texte copié, texte tapé, adresse des pages (sans ce qui suit le `?`, où se trouvent souvent des jetons), une capture de la seule fenêtre concernée quand un copier-coller entre les deux mêmes logiciels revient pour la 3e fois de la journée (au plus une toutes les 10 minutes pour ce copier-coller) |
 
-- **Mode A, par défaut** : suffit pour un audit d'outils et de processus. Les noms ne quittent jamais
-  le poste : le serveur ne reçoit qu'un identifiant calculé avec un sel secret, et les services de
-  moins de 3 personnes sont regroupés dans les vues par service. Attention : la pseudonymisation
-  n'est pas l'anonymat. Dans une petite équipe, on peut parfois deviner qui est qui.
-- **Mode B** : à réserver au cas où l'on veut préparer des entretiens individuels (« je vois que vous
-  ressaisissez les commandes de l'e-mail dans Divalto, montrez-moi »). Il demande une information
-  renforcée et une AIPD. Passer de A à B redemande l'accord de chaque salarié.
+Pour appliquer les exclusions de sites, l'adresse de la page est lue à tous les niveaux, mais
+gardée en mémoire seulement : elle n'est écrite qu'au niveau Complet.
 
-## Ce qui est volontairement exclu
+Le niveau se change à tout moment dans Paramètres. En baissant le niveau, on peut effacer ce qui
+avait été noté en plus (titres, textes, adresses, captures). Le niveau est appliqué deux fois :
+par la collecte, puis au moment d'écrire dans la base.
 
-- **Frappes clavier** : la CNIL considère les keyloggers comme illicites hors impératif de sécurité exceptionnel.
-- **Captures d'écran**, même floutées : jugées disproportionnées, et l'anonymisation automatique d'images n'est pas fiable.
-- **Contenu du presse-papiers, des champs, des fichiers et des e-mails.**
-- **Navigation privée, gestionnaires de mots de passe**, applications exclues par l'administrateur.
+## Ce qui n'est jamais noté, à aucun niveau
 
-## Modèle de note d'information aux salariés
+- ce qui est tapé dans un **champ de mot de passe**. Le texte n'est gardé que dans un champ de
+  saisie reconnu comme tel par UI Automation, vérifié à chaque touche ; si le champ ne peut pas être
+  vérifié, ou s'il a changé entre la frappe et la vérification, le texte n'est pas gardé. Jamais de
+  texte non plus dans une console ou un terminal, un bureau à distance ou une machine virtuelle, ni
+  une application Java ;
+- la **navigation privée** (Edge InPrivate, Chrome, Brave et Firefox en navigation privée) ; si
+  Workprint ne peut pas savoir si une fenêtre Chrome ou Edge est privée, il ne note rien ;
+- les **logiciels et sites exclus** dans Paramètres, et les gestionnaires de mots de passe (logiciels,
+  extensions de navigateur et coffres en ligne) ;
+- le texte copié depuis un logiciel qui le marque comme privé (les gestionnaires de mots de passe
+  le font). Une copie est rattachée à la fenêtre d'où elle vient, pas à celle au premier plan, et
+  n'est pas gardée si cette fenêtre est privée ou exclue ;
+- le nom d'un bouton cliqué dans une fenêtre privée ou exclue, ou qui ressemble à un nom de fichier ;
+- le tableau de bord de Workprint lui-même.
 
-> **Objet : audit des usages informatiques du [date] au [date]**
->
-> Dans le cadre de [projet : modernisation des outils, choix d'un ERP…], [Entreprise] réalise un
-> audit de ses usages informatiques. Son but est d'identifier les outils réellement utilisés et les tâches
-> répétitives qui pourraient être simplifiées ou automatisées. **Il ne sert pas à évaluer votre
-> travail ni votre performance.**
->
-> Un logiciel (Workprint) sera installé sur votre poste du [date] au [date]. Il mesure :
-> l'application utilisée et sa durée, le titre des fenêtres sans e-mails, numéros ni montants, les
-> périodes d'inactivité, les services en ligne utilisés, le fait qu'une copie a eu lieu
-> [et le type des éléments cliqués, avec le libellé des boutons et menus].
-> Il ne mesure **jamais** ce que vous tapez, le contenu de vos documents, e-mails ou du
-> presse-papiers, et ne prend aucune capture d'écran.
->
-> Les données sont [pseudonymisées : votre nom n'est pas transmis / nominatives]. Elles sont
-> conservées au maximum [120] jours, sur un serveur interne accessible à [personnes]. Base légale :
-> intérêt légitime de l'entreprise à améliorer ses outils.
->
-> Au premier démarrage, vous pouvez accepter ou refuser de participer, sans aucune conséquence.
-> À tout moment, depuis l'icône Workprint près de l'horloge, vous pouvez mettre la collecte en
-> pause ou retirer votre accord : vos données sont alors effacées. Vous disposez aussi d'un droit
-> d'accès, de rectification, d'opposition et d'effacement auprès de [contact / DPO], et du droit
-> d'introduire une réclamation auprès de la CNIL.
+Les **IBAN**, **numéros de carte** et **numéros de sécurité sociale** sont remplacés par `[IBAN]`,
+`[CARTE]` et `[N° SÉCU]` avant d'être écrits. Seuls les numéros dont la clé de contrôle est
+valide sont masqués, pour ne pas toucher aux numéros de facture ou de commande. Les chiffres peuvent
+être séparés par des espaces, des points, des tirets ou des tabulations, et l'IBAN écrit en
+minuscules ou collé à un mot. Dans une ligne de tableau, chaque cellule est examinée à part. La date
+d'expiration et le code qui suivent une carte sont masqués avec elle. Un n° de sécurité sociale
+saisi sans sa clé est aussi masqué.
+
+Limite : une **capture d'écran** (niveau Complet) montre la fenêtre telle qu'elle est ; un IBAN
+affiché n'y est pas masqué.
+
+**Icônes des sites.** Pour afficher l'icône d'un site déjà noté (Gmail, un portail…), le tableau de
+bord la lit dans le cache d'icônes que le navigateur garde sur le PC (Chrome, Edge, Brave, Vivaldi,
+Firefox), en lecture seule. Il n'y lit que les sites que Workprint a déjà notés, jamais
+l'historique ni autre chose. Rien n'est téléchargé et l'icône n'est pas écrite dans la base : elle
+est gardée en mémoire tant que le tableau de bord tourne. Au niveau Essentiel, sans sites, et pour
+un site exclu, il n'y a pas d'icône.
+
+## Durée et effacement
+
+- L'audit commence au clic sur « Lancer l'audit » : ce jour-là est le Jour 1, même un week-end ou le
+  soir. Il dure 5 ou 10 jours, 1 ou 6 mois ; après le Jour 1, les week-ends et jours fériés ne
+  comptent pas. Puis la collecte s'arrête seule, à minuit après le dernier jour. Les jours de
+  l'audit, la collecte tourne sur 24 h. Rien n'est écrit avant le clic, pendant une pause, après la
+  fin ou après un arrêt, même ce que Workprint avait encore en mémoire.
+- La pause se prend depuis l'icône ou Paramètres : 15 minutes (Paramètres), 1 heure, jusqu'à demain
+  (reprise à minuit, au prochain jour de l'audit) ou jusqu'à ce que tu cliques sur « Reprendre ».
+- On exclut un logiciel ou un site en le cochant parmi ceux déjà vus sur le PC (un nom jamais vu
+  n'exclurait rien). Exclure un logiciel ou un site efface aussi ce qui y avait déjà été noté : temps, frappe, copies,
+  collages, clics, captures. Pour un site, Workprint retrouve les moments passés dessus par le titre
+  des fenêtres, l'adresse ou les connexions notées ; au niveau Essentiel, sans titres ni sites, ce
+  qui a été fait sur ce site avant l'exclusion ne peut pas être retrouvé.
+- « Effacer à la fin », activé par défaut, supprime tous les relevés 30 jours après la fin (au
+  prochain lancement de Workprint si le PC était éteint ce jour-là).
+- « Tout effacer maintenant », dans Paramètres, supprime tout tout de suite. L'effacement est
+  définitif : la base est réécrite et son journal vidé, les captures et le journal de Workprint
+  supprimés, et ce que Workprint avait encore en mémoire est jeté. Les captures sont supprimées
+  comme des fichiers ordinaires : un outil de récupération de disque pourrait encore les retrouver.
+- L'export (CSV ou JSON, page Données) contient les relevés notés : fenêtres, copies, collages,
+  frappe, clics et sites. Il ne contient ni les captures ni les périodes d'inactivité.
+- Désinstaller : `.\deploy\try-on-this-pc.ps1 -Uninstall -PurgeData`.
+
+## Si le PC n'est pas le tien
+
+Workprint est fait pour mesurer **son propre travail**. Si un employeur souhaite l'utiliser sur
+le poste d'un salarié, c'est un traitement de données personnelles encadré par le RGPD et le Code
+du travail :
+
+- le salarié doit être informé **avant** (art. 13 RGPD, L1222-4 C. trav.) et c'est lui qui
+  remplit l'écran de démarrage ; l'icône reste visible ;
+- dans les entreprises de 50 salariés et plus, le CSE doit être informé et consulté (L2312-38) ;
+- le traitement va au registre (art. 30) ; une analyse d'impact (AIPD, art. 35) est recommandée ;
+- les résultats ne doivent pas servir à évaluer ou sanctionner la personne ;
+- le niveau **Complet n'est pas adapté** à ce cas : la CNIL considère l'enregistrement des frappes
+  et les captures d'écran régulières comme disproportionnés pour surveiller un salarié. S'en tenir
+  à Essentiel ou Détaillé.

@@ -1,30 +1,29 @@
 # Sécurité
 
-Workprint collecte des données d'usage sur les postes de travail : une faille peut exposer des
-informations sur des salariés. Les signalements sont pris au sérieux.
+Workprint note l'activité d'une personne sur son PC, parfois jusqu'au texte tapé : une faille peut
+exposer des informations très personnelles. Les signalements sont pris au sérieux.
 
 ## Signaler une vulnérabilité
 
 **N'ouvrez pas d'issue publique.** Utilisez le signalement privé de GitHub : onglet
 **Security → Report a vulnerability** de ce dépôt. Indiquez la version, les étapes pour
-reproduire et l'impact (fuite de données, contournement de l'accord, exécution de code…).
+reproduire et l'impact (fuite de données, accès au tableau de bord sans la clé, exécution de code…).
 
 Vous recevrez une réponse sous 7 jours. Une fois le correctif publié, le signalement est
 mentionné dans les notes de version, avec votre nom si vous le souhaitez.
 
 ## Périmètre utile
 
-- Contournement de la minimisation : données envoyées au serveur alors qu'elles devraient être
-  expurgées ou ignorées (titres, fenêtres privées, applications exclues, libellés de champs).
-- Collecte sans accord, ou poursuite de la collecte après un retrait ou la fin de l'audit.
-- Accès au dashboard ou à l'API sans authentification, injection dans le dashboard ou le rapport.
-- Usurpation d'un agent, lecture des données d'un autre poste.
+- Une protection fixe contournée : texte d'un champ de mot de passe, navigation privée, logiciel
+  exclu, IBAN ou carte enregistré en clair.
+- Une donnée écrite au-dessus du niveau choisi, ou non effacée en baissant le niveau.
+- Collecte avant le lancement de l'audit, pendant une pause ou après la fin.
+- Accès au tableau de bord sans la clé locale, depuis une autre machine ou un autre site
+  (hôte, origine), injection dans le tableau de bord ou le rapport.
 
-## Bonnes pratiques de déploiement
+## Bonnes pratiques
 
-- Servez le dashboard en **HTTPS** (`ssl_certfile` / `ssl_keyfile` dans `server.json`) dès qu'il
-  est joignable depuis le réseau.
-- Gardez le dossier `data` du serveur réservé à SYSTEM et aux administrateurs (le script
-  d'installation le fait) : il contient la base, le mot de passe haché, le jeton et le sel.
-- Signez `WorkprintAgent.exe` avec un certificat de signature de code avant de le déployer.
-- Supprimez les données une fois l'audit livré.
+- Ne partagez pas le contenu de `%LOCALAPPDATA%\Workprint` : il contient la base, les captures et
+  la clé locale (`cle-locale.txt`).
+- Signez `Workprint.exe` avec un certificat de signature de code avant de le distribuer.
+- Effacez les données une fois l'audit terminé (Paramètres → Tout effacer maintenant).
