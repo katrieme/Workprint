@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 2.0.0 (20 décembre 2026)
+## 2.0.0 (2026-12-20)
 
 Workprint devient un programme pour un seul PC : la personne qui l'utilise mesure son propre travail.
 
