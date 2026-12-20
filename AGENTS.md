@@ -45,8 +45,9 @@ $env:WORKPRINT_DATA = "$PWD\data"; $env:PYTHONPATH = "server"
 .\.venv\Scripts\python -m workprint_server run --open
 ```
 
-`demo` charge le profil « comptable » ; `demo --liste` montre les autres (tout dans Chrome, peu de
-répétition, niveau Essentiel, premier jour, audit arrêté après 3 mois), à charger avec `demo web`, etc.
+`demo` charge le profil « freelance » (une freelance tech qui code avec Claude) ; `demo --liste` montre les
+autres (comptable dans une PME, tout dans Chrome, peu de répétition, niveau Essentiel, premier jour, audit
+arrêté après 3 mois), à charger avec `demo comptable`, etc. Les tests chiffrés s'appuient sur « comptable ».
 Un dossier `WORKPRINT_DATA` par profil permet d'en servir plusieurs à la fois (`run --port`).
 
 `run` est bloquant : lancez-le en arrière-plan si votre outil le permet. L'adresse à ouvrir
@@ -121,7 +122,7 @@ construit `Workprint.exe` et vérifie qu'il contient le catalogue et les fichier
   le vérifie).
 - Le tableau de bord reste sans bibliothèque externe. Les POST exigent du JSON et la même origine.
 - Scripts `.ps1` : UTF-8 avec BOM, fins de ligne CRLF, compatibles Windows PowerShell 5.1.
-- Ajouter un logiciel : une entrée dans `server/workprint_server/catalog.json` (exécutable en minuscules, domaine ou mot du titre,
+- Ajouter un logiciel : une entrée dans `server/workprint_server/catalog.json` (exécutable en minuscules, domaine, mot du titre ou fin de titre comme « / X »,
   nom, catégorie existante).
 - Variable d'environnement : `WORKPRINT_DATA` (dossier des données, par défaut
   `%LOCALAPPDATA%\Workprint`).

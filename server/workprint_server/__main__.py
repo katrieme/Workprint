@@ -42,7 +42,7 @@ def main(argv=None) -> int:
     p_run.add_argument("--port", type=int, default=PORT)
     p_run.add_argument("--open", action="store_true", help="ouvrir le navigateur")
     p_demo = sub.add_parser("demo", help="charger l’audit de démonstration (efface les données)")
-    p_demo.add_argument("profil", nargs="?", default="comptable", help="profil fictif (voir --liste)")
+    p_demo.add_argument("profil", nargs="?", default=None, help="profil fictif (voir --liste)")
     p_demo.add_argument("--liste", action="store_true", help="lister les profils")
     sub.add_parser("url", help="dire comment ouvrir le tableau de bord")
     args = parser.parse_args(argv)
@@ -61,7 +61,9 @@ def main(argv=None) -> int:
 
     db = Database(database_path())
     if args.cmd == "demo":
-        from .demo import PROFILS, seed
+        from .demo import DEFAULT, PROFILS, seed
+
+        args.profil = args.profil or DEFAULT
 
         if args.liste or args.profil not in PROFILS:
             if not args.liste:
@@ -79,7 +81,7 @@ def main(argv=None) -> int:
             profil = seed(db, profil=args.profil)
         n = len(db.query("SELECT DISTINCT date(t0, 'unixepoch', 'localtime') FROM focus"))
         duration = DURATIONS.get(db.settings().get("duration"), "quelques jours")
-        name = "" if args.profil == "comptable" else f" « {profil.name} »"
+        name = "" if args.profil == DEFAULT else f" « {profil.name} »"
         print(
             f"Démo{name} chargée : un audit fictif de {duration}, dont {n} jour{'s' if n > 1 else ''} d’activité inventée."
         )

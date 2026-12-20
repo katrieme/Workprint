@@ -757,6 +757,22 @@ def test_browser_tabs_are_named_by_the_tool_not_the_browser():
     assert lab.activity("excel.exe", "Excel", "Suivi - Mon Espace")[0] != "Mon Espace"  # hors navigateur : le logiciel
 
 
+def test_freelance_tools_are_named_at_the_detailed_level():
+    """Sans l'adresse des pages (niveau Détaillé), le titre suffit pour les outils d'une freelance tech."""
+    from workprint_server.labeling import Labeler, load_catalog
+
+    lab = Labeler({"app": {k: (v[0], v[1], "catalog") for k, v in load_catalog()["apps"].items()}})
+    chrome = ("chrome.exe", "Google Chrome")
+    assert lab.activity(*chrome, "Accueil / X - Google Chrome") == ("X", "Communication")
+    assert lab.activity(*chrome, "(3) Hugo sur X : « Nouveau projet » / X - Google Chrome")[0] == "X"
+    assert lab.activity(*chrome, "Box / Xbox - Google Chrome")[0] != "X"  # la fin doit être exactement « / X »
+    assert lab.activity(*chrome, "ChatGPT - Google Chrome") == ("ChatGPT", "IA / Assistants")
+    assert lab.activity(*chrome, "Paiements – Stripe - Google Chrome")[0] == "Stripe"
+    assert lab.activity("claude.exe", "Claude", "Claude") == ("Claude", "IA / Assistants")
+    assert lab.activity("cursor.exe", "Cursor", "app.tsx - Cursor")[0] == "Cursor"
+    assert lab.activity("linear.exe", "Linear", "NOVA-42")[0] == "Linear"
+
+
 def test_known_web_tools_get_their_colour_without_download():
     from workprint_server.ui import letter_tile
 

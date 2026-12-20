@@ -25,13 +25,13 @@
 
 ---
 
-Workprint repère les **trajets** qui reviennent : « copie dans Outlook, colle dans Excel, colle dans
-le portail fournisseurs », 120 fois en 4 jours. Il compte le temps passé, ce qui est retapé à la
+Workprint repère les **trajets** qui reviennent : « copie dans VS Code, colle dans Claude, tape le prompt,
+recopie la réponse », 109 fois en 4 jours ; ou « Outlook → Excel → portail fournisseurs » dans une PME. Il compte le temps passé, ce qui est retapé à la
 main (lu dans un logiciel puis tapé aussitôt dans un autre) et corrigé juste après un collage, et le traduit en heures et en euros par an. De quoi savoir
 quoi automatiser en premier.
 
 <p align="center">
-  <img src="docs/screenshots/aujourdhui.png" width="860" alt="Page Aujourd'hui : 2 h 05 recopiées à la main, la courbe de la journée et le détail heure par heure">
+  <img src="docs/screenshots/aujourdhui.png" width="860" alt="Page Aujourd'hui : 55 min recopiées à la main, la courbe de la journée et le détail heure par heure">
 </p>
 <p align="center"><sub>Captures prises sur la démo : un audit inventé, aucune donnée réelle.</sub></p>
 
@@ -92,8 +92,9 @@ enregistrés masqués (`[IBAN]`, `[CARTE]`, `[N° SÉCU]`), jamais en clair. Voi
 
 ## Essayer
 
-**Sur des données fictives** (un audit inventé de 10 jours, arrêté au 4e jour ; rien n'est noté sur le PC ;
-`demo --liste` donne d'autres profils : tout dans Chrome, niveau Essentiel, premier jour, audit de 3 mois…) :
+**Sur des données fictives** (l'audit inventé d'une freelance tech qui code avec Claude, 10 jours arrêtés au
+4e ; rien n'est noté sur le PC ; `demo --liste` donne d'autres profils : comptable dans une PME, tout dans
+Chrome, niveau Essentiel, premier jour, audit de 3 mois…) :
 
 ```powershell
 python -m venv .venv

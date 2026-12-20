@@ -193,10 +193,10 @@ class Ctx:
 
     def banner(self) -> str:
         if self.settings.get("demo"):
-            from .demo import PROFILS
+            from .demo import DEFAULT, PROFILS
 
             p = PROFILS.get(self.settings.get("demo_profile") or "comptable")
-            who = "" if p is None or p.name == "Comptable" else " (%s)" % p.name
+            who = "" if p is None or p is PROFILS[DEFAULT] else " (%s)" % p.name
             return '<div class="wp-banner">Données de démonstration%s%s: un audit inventé, figé au %s %d, %s.</div>' % (
                 esc(who),
                 NB,
@@ -510,6 +510,8 @@ def today_page(ctx: Ctx) -> str:
     shades = ["#E07A3A", "#F6C6A4", "#FBE3D2"]
     squares, legend3 = [], []
     for i, (a, sec) in enumerate(typed_app.most_common(3)):
+        if i and sec < 30:  # jamais « 0 min » sous le premier outil
+            continue
         n = max(1, round(sec / 60))
         squares += ['<i style="background:%s"></i>' % shades[i]] * n
         legend3.append('<span><i style="background:%s"></i>%s · %s</span>' % (shades[i], hm(sec), esc(a)))
