@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/logo.svg" width="72" height="72" alt="">
+  <img src="docs/logo.svg" width="88" height="76" alt="">
 </p>
 
 <h1 align="center">Workprint</h1>
 
 <p align="center">
-  <strong>Combien de temps passes-tu à recopier ? Workprint le mesure sur ton PC, pendant quelques jours ou quelques mois.</strong><br>
+  <strong>Combien de temps perds-tu chaque jour ? Workprint mesure le temps passé à recopier d'un outil à l'autre, sur ton PC, pendant quelques jours ou quelques mois.</strong><br>
   Tout reste sur l'ordinateur. Tu choisis ce qui est noté.
 </p>
 
@@ -30,6 +30,11 @@ le portail fournisseurs », 120 fois en 4 jours. Il compte le temps passé, ce q
 main (lu dans un logiciel puis tapé aussitôt dans un autre) et corrigé juste après un collage, et le traduit en heures et en euros par an. De quoi savoir
 quoi automatiser en premier.
 
+<p align="center">
+  <img src="docs/screenshots/aujourdhui.png" width="860" alt="Page Aujourd'hui : 2 h 05 recopiées à la main, la courbe de la journée et le détail heure par heure">
+</p>
+<p align="center"><sub>Captures prises sur la démo : un audit inventé, aucune donnée réelle.</sub></p>
+
 ## Comment ça marche
 
 Un seul programme, `Workprint.exe`, sur un seul PC :
@@ -43,6 +48,10 @@ Un seul programme, `Workprint.exe`, sur un seul PC :
 Au premier lancement, l'écran **Démarrage** s'ouvre : on choisit le niveau, la durée (5 jours,
 10 jours, 1 mois, 6 mois) et on lance l'audit. Rien n'est noté avant le premier jour de l'audit, ni
 pendant une pause, ni après la fin.
+
+<p align="center">
+  <img src="docs/screenshots/demarrage.png" width="860" alt="Écran Démarrage : choix du niveau de collecte et de la durée de l'audit">
+</p>
 
 ## Ce qui est noté
 
@@ -75,6 +84,11 @@ enregistrés masqués (`[IBAN]`, `[CARTE]`, `[N° SÉCU]`), jamais en clair. Voi
   à date fixe.
 - **Données** : rapport résumé ou complet (à imprimer en PDF), données brutes en CSV ou JSON.
 - **Paramètres** : pause, durée, niveau, logiciels et sites exclus, coût horaire, effacement.
+
+<p align="center">
+  <img src="docs/screenshots/jour-par-jour.png" width="420" alt="Jour par jour : une carte par jour, ce que ça coûte par an, le jour le plus lourd">
+  <img src="docs/screenshots/vue-ensemble.png" width="420" alt="Vue d'ensemble : les trajets qui coûtent le plus de temps, avec un passage type">
+</p>
 
 ## Essayer
 
@@ -122,7 +136,7 @@ qu'il contient bien le tableau de bord et l'attache aux releases pour les tags `
 | `agent/workprint_agent/` | collecte : `collectors.py` (fenêtres, copies, réseau), `keyboard.py` (frappe et collages), `clicks.py` (boutons), `privacy.py` (protections fixes), `uia.py` et `win32.py` (accès à Windows), `main.py` (icône, base, tableau de bord) |
 | `server/workprint_server/` | `db.py` (base SQLite, niveaux), `mask.py` (IBAN, cartes, n° de sécu), `analytics.py` (passages et trajets), `labeling.py` (nom de l'outil, même dans le navigateur), `favicons.py` (logo des sites, lu dans le cache local du navigateur), `pages*.py` + `static/` (tableau de bord sans dépendance externe), `report.py`, `demo.py` (profils fictifs) |
 | `deploy/` | construction de l'exécutable, installation sur le PC |
-| `docs/` | `RGPD.md` |
+| `docs/` | `RGPD.md`, logo, captures du README (prises sur la démo) |
 | `tests/` | masquage, niveaux, protections, analyse, pages, accès au tableau de bord |
 
 ## Limites connues
