@@ -1,8 +1,10 @@
 """Données de démonstration : des audits inventés, un par profil (voir `PROFILS`).
 
-Le profil par défaut, « comptable », est un audit de 10 jours en cours, au 4e jour (jeudi 4 juin 2026,
-15 h). Les autres servent à vérifier les pages dans d'autres situations : tout dans le navigateur,
-presque rien de répété, niveau Essentiel, premier jour, audit arrêté après 3 mois.
+Le profil par défaut, « freelance », est un audit de 10 jours en cours, au 4e jour (jeudi 4 juin 2026,
+15 h) : une freelance tech, seule, qui code avec Claude et gère ses clients et son admin. « comptable »
+raconte la même semaine dans une PME (Outlook, Excel, Divalto) et sert de référence aux tests. Les autres
+servent à vérifier les pages dans d'autres situations : tout dans le navigateur, presque rien de répété,
+niveau Essentiel, premier jour, audit arrêté après 3 mois.
 
 Les gestes sont simulés un par un (fenêtres, copies, collages, frappes) puis passent par le même
 calcul que les vraies données. Les chiffres sont inventés ; les noms de fichiers, de sites et de
@@ -260,6 +262,88 @@ VARIE = Work(
 )
 
 
+# -- « Freelance tech » : seule, à l'aise avec l'IA, du code, des clients et l'admin à côté ------------
+FREELANCE = Work(
+    apps={
+        "VS Code": ("code.exe", "page.tsx - nova-site - Visual Studio Code"),
+        "Claude": ("claude.exe", "Claude"),
+        "ChatGPT": ("chrome.exe", "ChatGPT" + CHROME, "https://chatgpt.com/"),
+        "Notion": ("notion.exe", "Brief Atelier Nova"),
+        "Gmail": (
+            "chrome.exe",
+            "Boîte de réception (4) - hello@exemple.fr - Gmail" + CHROME,
+            "https://mail.google.com/mail/u/0/#inbox",
+        ),
+        "Linear": ("linear.exe", "NOVA-42 Retours page d'accueil"),
+        "Stripe": ("chrome.exe", "Paiements – Stripe" + CHROME, "https://dashboard.stripe.com/payments"),
+        "Pennylane": ("chrome.exe", "Factures - Pennylane" + CHROME, "https://app.pennylane.com/factures"),
+        "X": ("chrome.exe", "Accueil / X" + CHROME, "https://x.com/home"),
+        "LinkedIn": ("chrome.exe", "(2) Fil d'actualité | LinkedIn" + CHROME, "https://www.linkedin.com/feed/"),
+        "Figma": ("figma.exe", "Nova – Accueil v4 – Figma"),
+        "Slack": ("slack.exe", "clients-nova (Canal) - Freelance - Slack"),
+        "Terminal": ("windowsterminal.exe", "nova-site"),
+    },
+    app_names={
+        "code.exe": "Visual Studio Code",
+        "claude.exe": "Claude",
+        "chrome.exe": "Google Chrome",
+        "notion.exe": "Notion",
+        "linear.exe": "Linear",
+        "figma.exe": "Figma",
+        "slack.exe": "Slack",
+        "windowsterminal.exe": "Terminal",
+    },
+    trajets={
+        # le ping-pong avec l'IA : du code vers Claude, la réponse relue puis recollée dans le code
+        "F1": [
+            ("c", "VS Code", 8),
+            ("p", "Claude", 5),
+            ("k", "Claude", 14, 0.85),
+            ("r", "Claude", 20),
+            ("c", "Claude", 5),
+            ("p", "VS Code", 9),
+        ],
+        # le même contexte recollé au début d'une conversation
+        "F2": [("c", "Notion", 10), ("p", "Claude", 6), ("k", "Claude", 18, 1.0)],
+        # les retours client, du mail au ticket
+        "F3": [("c", "Gmail", 12), ("p", "Linear", 8), ("k", "Linear", 20, 0.7)],
+        # l'admin : un paiement Stripe ressaisi en facture dans Pennylane
+        "F4": [("c", "Stripe", 14), ("p", "Pennylane", 10), ("r", "Stripe", 8), ("k", "Pennylane", 22, 1.0)],
+        # publier partout : le même post sur X puis LinkedIn
+        "F5": [("c", "Notion", 10), ("p", "X", 8), ("k", "X", 16, 0.6), ("c", "X", 4), ("p", "LinkedIn", 10)],
+        # une maquette partagée au client
+        "F6": [("c", "Figma", 12), ("p", "Slack", 6)],
+        # un mail reformulé par ChatGPT
+        "F7": [("c", "Gmail", 8), ("p", "ChatGPT", 5), ("r", "ChatGPT", 15), ("c", "ChatGPT", 4), ("p", "Gmail", 8)],
+    },
+    counts={
+        "F1": [26, 31, 24, 33],
+        "F2": [6, 5, 7, 6],
+        "F3": [7, 9, 6, 8],
+        "F4": [3, 2, 5, 4],
+        "F5": [2, 1, 2, 2],
+        "F6": [4, 5, 3, 4],
+        "F7": [3, 4, 3, 3],
+    },
+    schedule=[
+        ("08:45", "F3", 0.5),
+        ("09:10", "F7", 0.5),
+        ("09:30", "F2", 0.5),
+        ("09:45", "F1", 0.45),
+        ("11:30", "F6", 0.5),
+        ("11:50", "F5", 1.0),
+        ("13:45", "F2", 1.0),
+        ("14:00", "F1", 1.0),
+        ("15:40", "F3", 1.0),
+        ("16:10", "F7", 1.0),
+        ("16:30", "F6", 1.0),
+        ("17:00", "F4", 1.0),
+    ],
+    filler=["VS Code", "VS Code", "VS Code", "Terminal", "Gmail", "Slack", "Figma", "X"],
+    filler_typing=("VS Code", "Gmail", "Slack"),
+)
+
+
 @dataclass(frozen=True)
 class Profil:
     """Une personne fictive et l'état de son audit au moment figé de la démo."""
@@ -282,6 +366,13 @@ class Profil:
 
 
 PROFILS = {
+    "freelance": Profil(
+        "Freelance tech",
+        "seule, du code, Claude et ChatGPT, des clients et l'admin à côté",
+        FREELANCE,
+        NOW,
+        excluded=[{"key": "whatsapp.exe", "label": "WhatsApp"}, {"key": "youtube", "label": "YouTube"}],
+    ),
     "comptable": Profil("Comptable", "Outlook, Excel et Divalto, beaucoup de recopie", COMPTABLE, NOW),
     "web": Profil(
         "Tout dans Chrome",
@@ -320,6 +411,8 @@ PROFILS = {
         stopped_at=datetime(2026, 4, 3, 17, 30),
     ),
 }
+
+DEFAULT = "freelance"  # le profil chargé par `demo` sans argument
 
 
 class _Gen:

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## Non publié
+
+- Démo : le profil par défaut est une freelance tech qui code avec Claude (VS Code, ChatGPT, Notion, Gmail,
+  Linear, Stripe, Pennylane, X, LinkedIn, Figma, Slack) ; « comptable » reste disponible (`demo comptable`).
+- Catalogue : outils d'IA (catégorie « IA / Assistants »), de développement, de design et d'admin de freelance ;
+  X reconnu par la fin du titre de l'onglet, même sans l'adresse des pages.
+- Passage type : la frappe apparaît à sa place (coller dans Claude, taper le prompt, puis recopier la
+  réponse), et non toujours à la fin.
+- « Tapé à la main » ne montre plus un outil à « 0 min ».
+
 ## 2.0.0 (2026-12-20)
 
 Workprint devient un programme pour un seul PC : la personne qui l'utilise mesure son propre travail.

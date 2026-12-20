@@ -488,12 +488,19 @@ class Trajet:
         return statistics.median(p.dur for p in self.passages)
 
     @staticmethod
-    def _shape(p: Passage) -> tuple[tuple, bool]:
+    def _shape(p: Passage) -> tuple[tuple, int | None]:
         """Suite de gestes d'un passage ; une étape « Tape dans » s'ajoute pour la frappe qui suit
-        un collage, sauf si la suite contient déjà « Tape dans » ce logiciel."""
+        un collage, sauf si la suite contient déjà « Tape dans » ce logiciel. Elle se place après le
+        geste qui la précède (on colle dans Claude, on tape, puis on copie la réponse), et l'indice de ce
+        geste est renvoyé (None sans étape ajoutée)."""
         base = tuple((k, a) for k, a, _ in p.tokens)
-        extra = bool(p.typed_s) and not any(k == "k" and a in p.typed_by_app for k, a in base)
-        return base + ((("k", ""),) if extra else ()), extra
+        if not p.typed_s or any(k == "k" and a in p.typed_by_app for k, a in base):
+            return base, None
+        first = min((t0 for t0, _, _ in p.typing), default=None)
+        j = len(base) - 1
+        if first is not None:
+            j = max([i for i, (_, _, ts) in enumerate(p.tokens) if ts <= first + 2], default=0)
+        return base[: j + 1] + (("k", ""),) + base[j + 1 :], j
 
     @property
     def typical_s(self) -> float:
@@ -508,16 +515,18 @@ class Trajet:
         shape = shapes.most_common(1)[0][0]
         durs: list[list[float]] = [[] for _ in shape]
         for p in self.passages:
-            sig, extra = self._shape(p)
+            sig, j = self._shape(p)
             if sig != shape:
                 continue
             times = [t for _, _, t in p.tokens]
             begins = [min(p.t0, times[0])] + times[1:]
-            ends = times[1:] + [p.t1 - (p.typed_s if extra else 0)]
-            for i, (t, e) in enumerate(zip(begins, ends, strict=False)):
-                durs[i].append(max(1.0, e - t))
-            if extra:
-                durs[-1].append(p.typed_s)
+            ends = times[1:] + [p.t1]
+            each = [e - t for t, e in zip(begins, ends, strict=False)]
+            if j is not None:  # la frappe se retire du geste qui la précède et devient une étape
+                each[j] -= p.typed_s
+                each.insert(j + 1, p.typed_s)
+            for i, d in enumerate(each):
+                durs[i].append(max(1.0, d))
         steps = []
         for i, (k, a) in enumerate(shape):
             if k == "k" and not a:

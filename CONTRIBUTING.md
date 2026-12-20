@@ -23,7 +23,7 @@ $env:WORKPRINT_DATA = "$PWD\data"; $env:PYTHONPATH = "server"
 
 L'adresse à ouvrir, avec la clé locale, s'affiche au lancement. Le dossier `data/` est ignoré par git.
 
-`demo --liste` donne les autres profils fictifs (tout dans Chrome, niveau Essentiel, premier jour…) : `demo web`, etc.
+`demo` charge la freelance tech ; `demo --liste` donne les autres profils fictifs (comptable, tout dans Chrome, niveau Essentiel, premier jour…) : `demo comptable`, etc.
 
 La collecte ne fonctionne que sous Windows : `.\deploy\build-agent.ps1` construit `Workprint.exe`.
 

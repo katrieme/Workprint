@@ -66,6 +66,8 @@ class Labeler:
         for key, (label, category) in catalog.get("title_keywords", {}).items():
             if key not in manual_titles:
                 self.title_keywords.append((key.lower(), label, category))
+        # fins de titre (« Accueil / X ») : un mot trop court pour être cherché partout dans le titre
+        self.title_suffixes = [(k.lower(), lab, cat) for k, (lab, cat) in catalog.get("title_suffixes", {}).items()]
 
     def app(self, exe: str, app_name: str = "") -> tuple[str, str, bool]:
         """(étiquette, catégorie, étiquetée ?) pour un exécutable."""
@@ -86,6 +88,10 @@ class Labeler:
             low = (title or "").lower()
             for keyword, label, category in self.title_keywords:
                 if keyword in low:
+                    return label, category
+            bare = BROWSER_SUFFIX.sub("", title or "").strip().lower()
+            for suffix, label, category in self.title_suffixes:
+                if bare.endswith(suffix):
                     return label, category
             hit = self.site(url) or ((site_in_title(title), UNCATEGORIZED) if site_in_title(title) else None)
             if hit:

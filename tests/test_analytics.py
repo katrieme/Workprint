@@ -211,6 +211,20 @@ def test_typical_steps_add_up_to_the_typical_passage(demo_data):
         assert sum(s for _, _, s in steps) == pytest.approx(t.typical_s), t.name
 
 
+def test_typing_in_the_middle_of_a_passage_stays_in_its_place(tmp_path):
+    """Ping-pong avec une IA : on colle dans Claude, on tape le prompt, puis on recopie la réponse.
+    La frappe apparaît à sa place dans le passage type, pas à la fin."""
+    db = Database(tmp_path / "w.sqlite")
+    p = demo.seed(db, profil="freelance")
+    audit = Audit.load(db.settings(), p.now)
+    kept, _ = A.trajets(A.Data(db, audit, audit.days[0], audit.days[-1]))
+    first = kept[0]
+    assert first.name == ("VS Code", "Claude")
+    steps = [(k, a) for k, a, _ in first.typical()]
+    assert steps == [("c", "VS Code"), ("p", "Claude"), ("k", "Claude"), ("c", "Claude"), ("p", "VS Code")]
+    assert sum(s for _, _, s in first.typical()) == pytest.approx(first.typical_s)
+
+
 # -- temps actif -------------------------------------------------------------------------------------
 
 

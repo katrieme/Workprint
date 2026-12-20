@@ -17,7 +17,7 @@ from workprint_server import analytics, ui  # noqa: E402
 from workprint_server.app import create_app  # noqa: E402
 from workprint_server.config import Audit, audit_days  # noqa: E402
 from workprint_server.db import Database  # noqa: E402
-from workprint_server.demo import PROFILS, seed  # noqa: E402
+from workprint_server.demo import DEFAULT, PROFILS, seed  # noqa: E402
 from workprint_server.pages import Ctx  # noqa: E402
 from workprint_server.pages_audit import to_csv, tools  # noqa: E402
 
@@ -535,7 +535,7 @@ def test_every_demo_profile_renders_every_page(tmp_path, profil):
     assert banner in _text(pages["/"]), profil
     for path, html in pages.items():
         assert "&lt;span" not in html and "&lt;b" not in html, (profil, path)  # jamais de balise affichée en texte
-    if p.name != "Comptable":
+    if profil != DEFAULT:
         assert "(%s)" % p.name in _text(pages["/"])
     ctx = Ctx(db)
     assert ctx.now == p.now
@@ -555,6 +555,23 @@ def test_web_profile_names_tools_and_masks_the_iban(tmp_path):
     texts = [c["text"] for c in ctx.data.copies if c.get("text")]
     assert any("[IBAN]" in t for t in texts)
     assert not any("3000 6000" in t for t in texts)
+
+
+def test_freelance_profile_is_the_default_and_names_her_tools(tmp_path):
+    assert DEFAULT == "freelance" and PROFILS[DEFAULT].level == "detailed"
+    db = _db(tmp_path)
+    p = seed(db, profil=DEFAULT)
+    ctx = Ctx(db)
+    kept = ctx.trajets()[0]
+    assert kept[0].name == ("VS Code", "Claude")  # le ping-pong avec l'IA coûte le plus
+    names = {t.name for t in kept}
+    for name in [("Gmail", "Linear"), ("Notion", "Claude"), ("Stripe", "Pennylane"), ("Notion", "X", "LinkedIn")]:
+        assert name in names, name
+    home = _text(_client(db, p.now).get("/").text)
+    assert "Données de démonstration :" in home.replace("\u202f", " ")  # le profil par défaut n'est pas nommé
+    for tool in ("VS Code", "Claude", "Gmail", "Linear"):
+        assert tool in home, tool
+    assert not re.search(r"(?<!\d)0\s?min ·", home.replace("\u202f", " "))  # jamais « 0 min » dans Tapé à la main
 
 
 def test_varied_profile_recopies_nothing(tmp_path):
