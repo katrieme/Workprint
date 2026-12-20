@@ -111,7 +111,7 @@ div:has(>.wp-dur){flex-wrap:wrap;row-gap:8px}
   .bl .ax{display:none!important}
   .bl .ax.now,.bl .ax.end{display:block!important}
   .bl .pl{font-size:11.5px;padding:6px 11px}
-  .cc+.bl .pl.e{top:28px!important}
+  .cc+.bl .pl.e{top:24%!important}
   .ca{flex-wrap:wrap}
   /* Vue d'ensemble : une ligne par trajet, les chiffres en dessous */
   .zq-hd{display:none!important}

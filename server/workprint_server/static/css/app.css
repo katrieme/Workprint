@@ -91,6 +91,10 @@
 .wp-start+div{margin-top:16px!important;gap:12px!important}
 .wp-start+div .wp-go{padding:13px 34px!important}
 .wp-start+div p{margin:0}
+/* Démarrage : le fond bleu et le trait du jour 1 continuent sous les cartes et s'effacent dans le fond */
+.wp-hero::after{content:"";position:absolute;left:0;right:0;top:100%;height:220px;background:linear-gradient(rgba(10,104,220,.035),rgba(10,104,220,0));pointer-events:none}
+.wp-hero .nw{bottom:-220px;background:linear-gradient(rgba(10,104,220,.45),rgba(10,104,220,.3) 45%,rgba(10,104,220,0))}
+.wp-hero+.wp-start{position:relative;z-index:1}
 @media (min-width:701px){
   .g:has(.wp-start){box-sizing:border-box;min-height:100vh;display:flex;flex-direction:column}
   .g:has(.wp-start)>main{flex:1;display:flex;flex-direction:column}

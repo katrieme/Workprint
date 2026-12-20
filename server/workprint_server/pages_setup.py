@@ -119,8 +119,8 @@ def start_page(ctx: Ctx) -> str:
     sel_end = day_long(audit_days(first, sel[0])[-1])
     body = (
         '<div class="cc"><h1 class="ld">Combien de temps <mark>perds</mark>-tu chaque jour%s?</h1></div>'
-        '<div class="bl">%s<div class="nw" style="left:10%%;top:40%%"></div><span class="pt" style="left:10%%;top:40%%"></span><span class="pl b s" style="left:10%%;top:32%%">Jour 1 · %s</span>'
-        '<span class="pl e" style="left:86%%;top:26%%"><span class="wp-fin">%s</span> · Rapports et données</span></div>'
+        '<div class="bl wp-hero">%s<div class="nw" style="left:10%%;top:52%%"></div><span class="pt" style="left:10%%;top:52%%"></span><span class="pl b s" style="left:10%%;top:44%%">Jour 1 · %s</span>'
+        '<span class="pl e" style="left:86%%;top:38%%"><span class="wp-fin">%s</span> · Rapports et données</span></div>'
         '<section class="sb wp-start" style="margin-top:20px"><div class="sc" style="grid-column:span 2"><h2 class="t hx" id="wp-noted">Ce qui est noté</h2>'
         '<div role="radiogroup" aria-labelledby="wp-noted" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">%s</div>'
         '<ul class="wp-list" style="display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(6,auto);column-gap:28px;margin-top:16px">%s</ul>'
