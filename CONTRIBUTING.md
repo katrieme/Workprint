@@ -1,7 +1,7 @@
 # Contribuer à Workprint
 
 Merci de votre intérêt ! Les contributions sont bienvenues : catalogue de logiciels, analyses,
-dashboard, documentation, corrections.
+tableau de bord, documentation, corrections.
 
 ## Environnement de développement
 
@@ -13,31 +13,32 @@ python -m venv .venv
 .\.venv\Scripts\python -m ruff format .
 ```
 
-Dashboard sur des données fictives :
+Tableau de bord sur des données fictives :
 
 ```powershell
 $env:WORKPRINT_DATA = "$PWD\data"; $env:PYTHONPATH = "server"
-.\.venv\Scripts\python -m workprint_server init --org "PME Démo" --password "demo-password-123"
 .\.venv\Scripts\python -m workprint_server demo
-.\.venv\Scripts\python -m workprint_server run
+.\.venv\Scripts\python -m workprint_server run --open
 ```
 
-Puis http://localhost:8765/ (identifiant `admin`). Le dossier `data/` est ignoré par git.
+L'adresse à ouvrir, avec la clé locale, s'affiche au lancement. Le dossier `data/` est ignoré par git.
 
-L'agent ne fonctionne que sous Windows : `python -m workprint_agent --status` depuis `agent/`,
-ou `.\deploy\build-agent.ps1` pour construire l'exécutable.
+`demo --liste` donne les autres profils fictifs (tout dans Chrome, niveau Essentiel, premier jour…) : `demo web`, etc.
+
+La collecte ne fonctionne que sous Windows : `.\deploy\build-agent.ps1` construit `Workprint.exe`.
 
 ## Règles du projet
 
-- **Vie privée d'abord.** Toute nouvelle donnée collectée doit être minimisée sur le poste,
-  décrite dans l'écran d'accord (`agent/workprint_agent/consent.py`) et dans `docs/RGPD.md`,
-  et désactivable si elle n'est pas indispensable. Pas de frappes clavier, de contenu du
-  presse-papiers, de contenu de champs ni de captures d'écran.
-- **Tests.** Ajoutez un test pour chaque comportement nouveau, en particulier pour la
-  minimisation (`tests/test_workprint.py`).
+- **Vie privée d'abord.** Toute nouvelle donnée collectée appartient à un niveau (Essentiel,
+  Détaillé ou Complet), est montrée sur l'écran de démarrage et dans Paramètres
+  (`server/workprint_server/pages_setup.py`), appliquée dans `db.record`, effacée par
+  `drop_above_level` et décrite dans `docs/RGPD.md`. Les protections fixes (mots de passe,
+  navigation privée, logiciels exclus, masquage des IBAN et cartes) valent à tous les niveaux.
+- **Tests.** Ajoutez un test pour chaque comportement nouveau, en particulier pour les niveaux
+  et les protections (`tests/test_workprint.py`).
 - **Style.** `ruff check` et `ruff format` doivent passer (la CI les vérifie).
-- **Dépendances.** Le serveur reste léger (FastAPI, uvicorn, SQLite) ; le dashboard n'utilise
-  aucune bibliothèque externe ni CDN.
+- **Dépendances.** Le tableau de bord reste léger (FastAPI, uvicorn, SQLite) et n'utilise
+  aucune bibliothèque externe ni CDN. Rien n'est envoyé hors du PC.
 - **Langue.** L'interface, les messages et la documentation sont en français.
 
 ## Catalogue de logiciels
@@ -50,4 +51,4 @@ propositions pour d'autres pays ou secteurs sont bienvenues.
 
 1. Une PR par sujet, avec une description du *pourquoi*.
 2. CI verte (lint + tests sous Windows).
-3. Pour une évolution de la collecte, mettez à jour l'écran d'accord et `docs/RGPD.md`.
+3. Pour une évolution de la collecte, mettez à jour l'écran de démarrage, Paramètres et `docs/RGPD.md`.

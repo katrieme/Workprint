@@ -1,171 +1,216 @@
-"""Rapport d'audit imprimable (HTML autonome, à enregistrer en PDF depuis le navigateur)."""
+"""Rapports imprimables (résumé et complet) : des pages A4 à enregistrer en PDF depuis le navigateur."""
 
 from __future__ import annotations
 
-from datetime import datetime
-from html import escape
+from . import icons_svg as S
+from .pages import YEAR_DAYS, Ctx, hourly_cost
+from .pages_audit import TOP, columns, fixed_rows, month_end_note, tools, trajet_cards
+from .ui import (
+    MOIS,
+    NB,
+    chain,
+    day_month,
+    day_num,
+    day_short,
+    dur,
+    esc,
+    eur,
+    hd,
+    ic,
+    num,
+    pct,
+    plural,
+    stamp,
+    stylesheets,
+)
 
-from . import analytics
+
+def _period(ctx: Ctx) -> str:
+    days = ctx.audit.days
+    if not days:
+        return ""
+    a, b = days[0], days[-1]
+
+    def n(d) -> str:
+        return day_num(d).replace("er", "<sup>er</sup>")
+
+    if (a.year, a.month) == (b.year, b.month):
+        return "Audit du %s au %s %s %d" % (n(a), n(b), MOIS[b.month - 1], b.year)
+    if a.year == b.year:
+        return "Audit du %s %s au %s %s %d" % (n(a), MOIS[a.month - 1], n(b), MOIS[b.month - 1], b.year)
+    return "Audit du %s %s %d au %s %s %d" % (n(a), MOIS[a.month - 1], a.year, n(b), MOIS[b.month - 1], b.year)
 
 
-def _table(headers: list[str], rows: list[list], numeric: set[int] = frozenset()) -> str:
-    head = "".join(f"<th{' class=n' if i in numeric else ''}>{escape(h)}</th>" for i, h in enumerate(headers))
-    body = "".join(
-        "<tr>"
-        + "".join(f"<td{' class=n' if i in numeric else ''}>{escape(str(c))}</td>" for i, c in enumerate(r))
-        + "</tr>"
-        for r in rows
+def _page(ctx: Ctx, i: int, n: int, inner: str) -> str:
+    return (
+        '<div class="zq-pw"><div class="zq-pp"><div class="zq-ph"><span class="zq-pb2">%sWorkprint</span><span>%s</span><span>%d / %d</span></div>%s</div></div>'
+        % (S.BRAND, _period(ctx), i, n, inner)
     )
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{body or '<tr><td>Aucune donnée</td></tr>'}</tbody></table>"
 
 
-def render(ds: analytics.Dataset, policy: dict) -> str:
-    ov = analytics.overview(ds)
-    pats = analytics.patterns(ds)[:15]
-    trans = analytics.transfers(ds)[:12]
-    doms = [d for d in analytics.domains(ds) if d["category"] != analytics.UNCATEGORIZED][:20]
-    procs = analytics.click_sequences(ds)[:12]
-    proc_section = ""
-    if procs:
-        proc_section = (
-            "<h2>Procédures répétées (suites de clics)</h2><p class=sub>Mêmes suites d'actions "
-            "d'interface, répétées sur au moins deux jours.</p>"
-            + _table(
-                ["Procédure", "Occurrences", "Postes", "/ jour-poste", "Durée médiane (s)"],
-                [
-                    [" → ".join(p["steps"]), p["occurrences"], p["agents"], p["per_agent_day"], p["median_seconds"]]
-                    for p in procs
-                ],
-                {1, 2, 3, 4},
+def _trajet_rows(kept, limit: int) -> str:
+    if not kept:
+        return '<p class="zq-lede">Aucun trajet ne revient encore trois fois.</p>'
+    mx = kept[0].seconds
+    out = []
+    for t in kept[:limit]:
+        typed = min(1.0, t.typed_s / t.seconds) if t.seconds else 0
+        tk = '<i style="flex:%.3f"></i>' % (1 - typed) + ('<u style="flex:%.3f"></u>' % typed if typed > 0.005 else "")
+        out.append(
+            '<div class="zq-fr"><span class="zq-frc">%s</span><b>%s</b><span class="zq-tk2" aria-hidden="true"><span style="width:%.1f%%">%s</span></span></div>'
+            % (chain(t.name), hd(t.seconds), 100 * t.seconds / mx, tk)
+        )
+    return "".join(out)
+
+
+def _first(ctx: Ctx, kept, limit: int, title: str) -> str:
+    total = sum(t.seconds for t in kept)
+    measured, days = ctx.measured, ctx.audit.days
+    stats: dict = {}
+    for p in (p for t in kept for p in t.passages):
+        stats[p.day] = stats.get(p.day, 0) + p.dur
+    # une barre par jour, ou par semaine au-delà de 20 jours (comme Vue d'ensemble)
+    cols = columns(ctx)
+    weekly = len(days) > 20
+    vals = [sum(stats.get(d, 0) for d in ds) for _, _, ds in cols]
+    mx = max(vals + [1])
+    bars = []
+    # au-delà de 14 colonnes (un long audit), une étiquette sur deux ou sur trois, et pas de valeur au-dessus des barres
+    many = len(cols) > 14
+    every = 1 if not many else (2 if len(cols) <= 28 else 3)
+    for k, ((_, num_, ds), v) in enumerate(zip(cols, vals, strict=False)):
+        label = ("S%s" % num_ if many else "Sem. %s" % num_) if weekly else day_short(ds[0])
+        if many and k % every and k != len(cols) - 1:
+            label = ""
+        # le titre dit « heures » : toutes les barres en heures décimales, même sous une heure (0,9)
+        value = ("%.1f" % (v / 3600)).replace(".", ",") if not many else ""
+        if ds[0] in measured:
+            bars.append(
+                '<div class="zq-db"><b>%s</b><i style="height:%d%%"></i><span>%s</span></div>'
+                % (value, round(100 * v / mx), label)
             )
-        )
-    depts = analytics.departments(ds)
-    period = ov["period"]
-
-    kpis = [
-        ("Postes observés", ov["agents_active"]),
-        ("Jours-poste", ov["agent_days"]),
-        ("Heures actives", ov["active_hours"]),
-        ("h actives / jour / poste", ov["hours_per_agent_day"]),
-        ("Outils et activités", ov["distinct_activities"]),
-        ("Services SaaS", ov["distinct_saas"]),
-        ("Changements d'outil / h", ov["switches_per_hour"]),
-        ("Copies / jour / poste", ov["copies_per_agent_day"]),
-    ]
-    kpi_html = "".join(f"<div class=kpi><b>{escape(str(v))}</b><span>{escape(k)}</span></div>" for k, v in kpis)
-
-    findings = []
-    if pats:
-        p = pats[0]
-        findings.append(
-            f"La séquence la plus coûteuse, <b>{escape(' → '.join(p['steps']))}</b>, se répète "
-            f"{p['occurrences']} fois ({p['total_hours']} h cumulées, {p['per_agent_day']} fois par "
-            f"jour et par poste concerné)."
-        )
-    rekey = [p for p in pats if p["manual_rekeying"]]
-    if rekey:
-        findings.append(
-            f"{len(rekey)} séquences répétitives s'accompagnent de copier-coller : ce sont des "
-            "candidates prioritaires à l'automatisation ou à l'intégration entre outils."
-        )
-    if trans:
-        t = trans[0]
-        findings.append(
-            f"Le flux de copier-coller le plus fréquent va de <b>{escape(t['source'])}</b> vers "
-            f"<b>{escape(t['target'])}</b> ({t['count']} transferts)."
-        )
-    if ov["switches_per_hour"] > 40:
-        findings.append(
-            f"Le rythme de {ov['switches_per_hour']} changements d'outil par heure indique une forte "
-            "fragmentation du travail."
-        )
-
-    cats = _table(
-        ["Catégorie", "Heures", "Part"],
-        [[c["category"], c["hours"], f"{c['share']} %"] for c in ov["categories"]],
-        {1, 2},
+        else:
+            bars.append(
+                '<div class="zq-db"><b></b><i style="height:0"></i><span class="zq-fut">%s</span></div>' % label
+            )
+    said = "; ".join(
+        "%s%s: %s" % ("Semaine %s" % num_ if weekly else day_short(ds[0]), NB, hd(v))
+        for (_, num_, ds), v in zip(cols, vals, strict=False)
+        if ds[0] in measured
     )
-    acts = _table(
-        ["Outil / activité", "Catégorie", "Heures", "Part", "Postes", "min / jour-poste"],
-        [
-            [a["label"], a["category"], a["hours"], f"{a['share']} %", a["agents"], a["minutes_per_agent_day"]]
-            for a in analytics.activities(ds)[:20]
-        ],
-        {2, 3, 4, 5},
-    )
-    pat_t = _table(
-        [
-            "Séquence",
-            "Type",
-            "Occurrences",
-            "Postes",
-            "/ jour-poste",
-            "Durée médiane (min)",
-            "Heures cumulées",
-            "Copier-coller",
-            "Score",
-        ],
-        [
-            [
-                " → ".join(p["steps"]),
-                p["kind"],
-                p["occurrences"],
-                p["agents"],
-                p["per_agent_day"],
-                p["median_minutes"],
-                p["total_hours"],
-                "oui" if p["manual_rekeying"] else "-",
-                p["automation_score"],
-            ]
-            for p in pats
-        ],
-        {2, 3, 4, 5, 6, 8},
-    )
-    trans_t = _table(
-        ["Copié depuis", "Collé vers (probable)", "Transferts", "Postes", "/ jour-poste"],
-        [[t["source"], t["target"], t["count"], t["agents"], t["per_agent_day"]] for t in trans],
-        {2, 3, 4},
-    )
-    dom_t = _table(
-        ["Service", "Catégorie", "Postes", "Jours", "Applications"],
-        [[d["label"], d["category"], d["agents"], d["days"], ", ".join(d["apps"])] for d in doms],
-        {2, 3},
-    )
-    dept_t = _table(
-        ["Service", "Postes", "Heures", "Outils principaux"],
-        [[d["department"], d["agents"], d["hours"], ", ".join(t["label"] for t in d["top"][:4])] for d in depts],
-        {1, 2},
+    grey = ' <span class="ldg">sur %d</span>' % len(days) if len(measured) < len(days) else ""
+    per_day = ctx.per_day()
+    if per_day is None:
+        lede = "La moyenne par jour sera connue à la fin du premier jour."
+    else:
+        lede = "Soit %s" % ctx.per_day_basis()
+        cost = hourly_cost(ctx.settings, 0)
+        if ctx.settings.get("show_euros", True) and cost > 0:
+            lede += ", ≈ %s par an à %s/h (%d jours travaillés par an)" % (
+                eur(round(per_day * YEAR_DAYS / 3600 * cost, -1)),
+                eur(cost),
+                YEAR_DAYS,
+            )
+        lede += "."
+    if ctx.audit.status != "finished" and ctx.audit.end:
+        lede += " Rapport provisoire%s: l’audit se termine le %s." % (NB, day_month(ctx.audit.end))
+    return (
+        '<h1 class="zq-t1"><mark>%s</mark> recopiées à la main, en %s%s.</h1><p class="zq-lede">%s</p><h2 class="zq-k2 hx">%s</h2>'
+        '<div class="zq-dd%s" role="img" aria-label="%s" style="grid-template-columns:repeat(%d,1fr)">%s</div><h2 class="zq-k2 hx">%s</h2>%s'
+    ) % (
+        hd(total),
+        plural(len(measured), "jour"),
+        grey,
+        lede,
+        "Heures recopiées, semaine par semaine" if weekly else "Heures recopiées, jour par jour",
+        " zq-many" if many else "",
+        esc(said),
+        len(bars),
+        "".join(bars),
+        title,
+        _trajet_rows(kept, limit),
     )
 
-    mode = "nominatif" if policy.get("privacy_mode") == "named" else "pseudonymisé"
-    return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
-<title>Rapport Workprint - {escape(policy.get("org_name", ""))}</title>
-<style>
-body{{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#1f2937;max-width:1000px;margin:32px auto;padding:0 24px}}
-h1{{font-size:26px;margin:0}} h2{{font-size:18px;margin:32px 0 8px;border-bottom:2px solid #6a4ce2;padding-bottom:4px}}
-.brand{{display:flex;align-items:center;gap:8px;font-weight:600;color:#6a4ce2;margin-bottom:14px;font-size:13px;letter-spacing:.02em}}
-.brand svg{{width:22px;height:22px}}
-.sub{{color:#6b7280}} .kpis{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}}
-.kpi{{border:1px solid #e5e7eb;border-radius:8px;padding:10px}} .kpi b{{display:block;font-size:22px}}
-.kpi span{{color:#6b7280;font-size:12px}} table{{width:100%;border-collapse:collapse;font-size:13px}}
-th,td{{text-align:left;padding:5px 8px;border-bottom:1px solid #e5e7eb}} th{{background:#f3f4f6}}
-.n{{text-align:right;font-variant-numeric:tabular-nums}} ul.f li{{margin:6px 0}}
-.note{{font-size:12px;color:#6b7280;margin-top:32px}}
-@media print{{body{{margin:0}} h2{{break-after:avoid}} table{{break-inside:auto}}}}
-</style></head><body>
-<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17v-2a8 8 0 0 1 16 0v1M8 18v-3a4 4 0 0 1 8 0v4M12 15v6"/></svg>WORKPRINT</div>
-<h1>Cartographie des usages informatiques</h1>
-<div class="sub">{escape(policy.get("org_name", ""))} · période observée : {escape(str(period["from"] or "-"))} → {escape(str(period["to"] or "-"))} · généré le {datetime.now():%d/%m/%Y %H:%M} · mode {mode}</div>
-<div class="kpis">{kpi_html}</div>
-<h2>Constats clés</h2><ul class="f">{"".join(f"<li>{f}</li>" for f in findings) or "<li>Pas encore assez de données.</li>"}</ul>
-<h2>Répartition du temps par catégorie</h2>{cats}
-<h2>Outils et activités</h2>{acts}
-<h2>Tâches répétitives (candidates à l'automatisation)</h2>
-<p class="sub">Séquences d'outils qui se répètent en moins de 15 minutes, sur au moins deux jours. Le score combine temps cumulé, régularité, présence de copier-coller et nombre de postes concernés.</p>{pat_t}
-{proc_section}
-<h2>Flux de copier-coller entre outils</h2>
-<p class="sub">Une copie dans un outil suivie, dans les 2 minutes, du passage à un autre outil : indice de ressaisie manuelle.</p>{trans_t}
-<h2>Services en ligne et serveurs utilisés</h2>{dom_t}
-<h2>Par service</h2>{dept_t}
-<p class="note">Données collectées avec l'information et l'accord des salariés. Aucune frappe clavier, aucun contenu de champ, de fichier ou de presse-papiers, aucune capture d'écran n'a été collecté. Les services de moins de {ds.min_group_size} personnes sont regroupés.</p>
-</body></html>"""
+
+def _tools_page(ctx: Ctx, kept) -> str:
+    apps, _ = tools(ctx.data, kept)
+    if not apps:
+        return '<h2 class="zq-t2">Les outils en cause</h2>'
+    mx = apps[0][1]
+    rows = "".join(
+        '<div class="zq-tr"><span class="zq-ap">%s<span>%s</span></span><span class="zq-tk2" aria-hidden="true"><span style="width:%.1f%%"><i style="flex:1"></i></span></span><b>%s</b><em>%s</em></div>'
+        % (
+            ic(a),
+            esc(a),
+            100 * s / mx,
+            hd(s),
+            plural(n, "trajet"),
+        )
+        for a, s, n in apps[:10]
+    )
+    return '<h2 class="zq-t2">Les outils en cause</h2>' + rows
+
+
+def _fixed_page(ctx: Ctx, kept) -> str:
+    frows = fixed_rows(ctx, kept)
+    rows = "".join(
+        '<div class="zq-fx"><b>%s</b>%s<span>%s</span></div>'
+        % (esc(r["rule"]), chain(r["trajet"].name), esc(r["text"]))
+        for r in frows
+    )
+    note = month_end_note(ctx, [r["rule"] for r in frows])
+    if note:
+        rows += '<div class="zq-fx zq-mu"><b>Chaque semaine, fin de mois</b><span></span><span>%s</span></div>' % note
+    level = ctx.level_note() + " Jamais de mots de passe ni de navigation privée."
+    return '<h2 class="zq-t2">Ce qui revient à date fixe</h2>%s<div class="zq-nl">%s</div>' % (
+        rows or '<p class="zq-lede">Rien de régulier pour l’instant.</p>',
+        esc(level),
+    )
+
+
+def _trajet_page(ctx: Ctx, t, i: int, n: int, total: float) -> str:
+    share = round(100 * t.seconds / total) if total else 0
+    typed = round(100 * t.typed / t.n) if t.n else 0
+    return (
+        '<p class="zq-k2">Trajet %d sur %d</p><h2 class="zq-t3 hx">%s</h2><div class="zq-st2"><div><b class="zq-big">%s</b><span>%s du temps recopié</span></div>'
+        '<div><b>%s</b><span>%s</span></div><div><b>%s</b><span>par passage</span></div><div><b>%s</b><span>des passages avec saisie</span></div></div><div class="zq-dt">%s</div>'
+    ) % (
+        i,
+        n,
+        chain(t.name),
+        hd(t.seconds),
+        pct(share),
+        num(t.n),
+        "passage" if t.n < 2 else "passages",
+        dur(t.median),
+        pct(typed),
+        trajet_cards(ctx, t),
+    )
+
+
+def report(ctx: Ctx, kind: str, autoprint: bool = False) -> str:
+    kept, _ = ctx.trajets()
+    total = sum(t.seconds for t in kept)
+    if kind == "resume":
+        inner = [
+            _first(ctx, kept, 5, "Ce qui coûte le plus de temps"),
+            _tools_page(ctx, kept) + '<div style="height:28px"></div>' + _fixed_page(ctx, kept),
+        ]
+    else:
+        top = kept[:TOP]
+        title = (
+            "Le trajet repéré"
+            if len(top) == 1
+            else "Les %s, du plus coûteux au moins coûteux" % plural(len(top), "trajet")
+        )
+        inner = [_first(ctx, kept, TOP, title)]
+        inner += [_trajet_page(ctx, t, i + 1, len(top), total) for i, t in enumerate(top)]
+        inner += [_tools_page(ctx, kept), _fixed_page(ctx, kept)]
+    n = len(inner)
+    pages = "".join(_page(ctx, i + 1, n, x) for i, x in enumerate(inner))
+    title = "Rapport %s · Workprint" % ("résumé" if kind == "resume" else "complet")
+    js = '<script src="/static/js/print.js?v=%s"></script>' % stamp() if autoprint else ""
+    return (
+        '<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title>%s'
+        '</head><body class="wp-report"><main class="g">%s</main>%s</body></html>'
+    ) % (title, stylesheets(["common", "overview", "data", "report"]), pages, js)

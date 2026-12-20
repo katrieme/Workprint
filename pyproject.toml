@@ -1,17 +1,18 @@
 [project]
 name = "workprint"
-version = "1.0.0"
-description = "Cartographie des usages informatiques d'une PME avant un audit : agent Windows + serveur d'analyse"
+version = "2.0.0"
+description = "Mesure, sur un PC Windows, le temps passÃ© Ã  recopier d'un logiciel Ã  l'autre"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 
-# Pas de paquet installable : l'agent (agent/) et le serveur (server/) ont chacun leurs dépendances.
-# Ce fichier configure les outils de développement.
+# Pas de paquet installable : la collecte (agent/) et le tableau de bord (server/) ont chacun leurs dÃ©pendances.
+# Ce fichier configure les outils de dÃ©veloppement.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = ["ignore::DeprecationWarning", "ignore:Using .httpx. with .starlette.testclient."]
+# Seul avertissement connu et ignorÃ© : Starlette signale que son client de test passe par httpx.
+filterwarnings = ["ignore:Using .httpx. with .starlette.testclient."]
 
 [tool.ruff]
 line-length = 120
@@ -21,10 +22,11 @@ extend-exclude = [".venv-build", "build", "dist"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 ignore = [
-    "E501",    # longues lignes de texte (messages en français) acceptées
+    "E501",    # longues lignes de texte (messages en franÃ§ais) acceptÃ©es
     "SIM105",  # try/except/pass plus lisible ici que contextlib.suppress
     "SIM108",
     "B008",    # Depends() dans les signatures : convention FastAPI
+    "UP031",   # gabarits HTML en % : les accolades du CSS et du JS gÃªnent format() et les f-strings
 ]
 
 [tool.ruff.lint.isort]

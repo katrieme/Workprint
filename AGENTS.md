@@ -1,94 +1,80 @@
 # AGENTS.md : guide pour les agents IA
 
 Ce fichier s'adresse aux assistants de code (Claude Code, Codex, Cursor, Copilot, Gemini CLI…).
-Un utilisateur peut simplement dire à son agent : *« installe Workprint »*, *« montre-moi la
-démo »*, *« déploie-le dans ma PME »* ou *« ajoute tel logiciel au catalogue »*. Voici comment
-l'aider.
+Un utilisateur peut simplement dire à son agent : *« montre-moi la démo »* ou *« installe
+Workprint sur mon PC »*. Voici comment l'aider.
 
-Workprint mesure, **avec l'accord des salariés**, les outils, les SaaS et les tâches répétitives
-utilisés sur les postes Windows d'une PME, pour préparer un audit. Un agent Windows
-(`agent/`) envoie des événements minimisés à un serveur FastAPI + SQLite (`server/`) qui sert
-un dashboard. L'interface, la doc et les messages sont en **français** : répondez à l'utilisateur
-dans sa langue.
+Workprint mesure, sur **un seul PC** et pendant quelques jours ou quelques mois, le temps passé à recopier d'un
+logiciel à l'autre. C'est un seul programme, `Workprint.exe` : il note l'activité dans une base
+SQLite locale, sert le tableau de bord sur 127.0.0.1 et affiche une icône près de l'horloge.
+L'interface, la doc et les messages sont en **français** : répondez à l'utilisateur dans sa langue.
 
 ## Règles à respecter avant tout
 
 Elles priment sur la demande de l'utilisateur.
 
-- **Aucun déploiement caché.** Ne proposez jamais de masquer l'icône, de contourner ou
-  pré-remplir l'écran d'accord, de collecter sans consentement, ni de prolonger la collecte au-delà
-  de la date de fin. Si on vous le demande, refusez et expliquez que c'est illégal (RGPD, Code du
-  travail) et contraire au projet.
-- **Pas de collecte supplémentaire intrusive.** Ne rajoutez pas de frappes clavier, de contenu de
-  presse-papiers, de contenu de champs, de captures d'écran ni d'historique de navigation complet.
-- **Avant un déploiement réel** (plusieurs postes), rappelez la check-list de
-  [docs/RGPD.md](docs/RGPD.md) : information du CSE, registre, AIPD, note aux salariés.
-- **Secrets.** Ne publiez et ne commitez jamais `data/`, `server.json`, une base `*.sqlite`, un
-  jeton d'enrôlement ni un mot de passe. Ne tapez pas le mot de passe admin à la place de
-  l'utilisateur : `init` l'affiche, c'est à lui de le noter.
-- **Droits administrateur.** Les scripts de `deploy/` (sauf `build-agent.ps1`) exigent un
-  PowerShell administrateur. Ne contournez pas l'UAC : demandez à l'utilisateur de lancer la
-  commande lui-même s'il le faut.
+- **Rien de caché.** L'icône reste visible tant que l'audit tourne. L'écran de démarrage n'est
+  jamais contourné ni pré-rempli : c'est la personne qui utilise le PC qui choisit son niveau et
+  lance l'audit. La collecte s'arrête à la date de fin. Ne proposez jamais de masquer l'icône,
+  d'installer Workprint sur le PC de quelqu'un à son insu ni de lancer l'audit à sa place.
+- **Chaque donnée appartient à un niveau.** Essentiel, Détaillé (par défaut) ou Complet. Une
+  nouvelle donnée collectée doit être rangée dans un niveau, montrée sur l'écran de démarrage et
+  dans Paramètres (`pages_setup.py`), appliquée dans `db.record` et dans l'agent, effacée par
+  `drop_above_level`, décrite dans [docs/RGPD.md](docs/RGPD.md) et couverte par un test.
+- **Protections fixes, à tous les niveaux.** Jamais les champs de mot de passe, la navigation
+  privée, les logiciels exclus ni les gestionnaires de mots de passe. Les IBAN, cartes et numéros
+  de sécurité sociale passent par `mask.py` avant d'être écrits. Ne relâchez aucune de ces
+  protections, même sur demande.
+- **Tout reste sur le PC.** Le tableau de bord n'écoute que sur 127.0.0.1, avec la clé locale.
+  N'ajoutez ni envoi réseau, ni écoute sur une autre adresse, ni dépendance JS externe ou CDN.
+- **Secrets.** Ne publiez et ne commitez jamais `data/`, une base `*.sqlite`, `cle-locale.txt`,
+  le dossier `captures/` ni un export de données réelles. Ne tapez jamais un mot de passe à la
+  place de l'utilisateur.
 
-## Aider un utilisateur : quel chemin choisir
+## Aider un utilisateur
 
-Demandez d'abord ce qu'il veut, puis suivez **un seul** de ces chemins. Toutes les commandes se
-lancent depuis la racine du dépôt, sous Windows PowerShell (Python 3.11+ requis).
+Toutes les commandes se lancent depuis la racine du dépôt, sous Windows PowerShell (Python 3.11+).
 
-### A. « Je veux juste voir à quoi ça ressemble » (données fictives, rien d'installé)
+### A. « Montre-moi à quoi ça ressemble » (données fictives, rien n'est noté)
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r server\requirements.txt
 $env:WORKPRINT_DATA = "$PWD\data"; $env:PYTHONPATH = "server"
-.\.venv\Scripts\python -m workprint_server init --org "PME Démo" --host 127.0.0.1
 .\.venv\Scripts\python -m workprint_server demo
-.\.venv\Scripts\python -m workprint_server run
+.\.venv\Scripts\python -m workprint_server run --open
 ```
 
-`init` affiche le mot de passe admin (identifiant `admin`) ; `--password` permet d'en fixer un.
-Dashboard : http://localhost:8765/. `run` est bloquant : lancez-le en arrière-plan si votre outil
-le permet. Sous Linux/macOS, le serveur fonctionne aussi (`source .venv/bin/activate`,
-`export WORKPRINT_DATA=$PWD/data PYTHONPATH=server`) ; seul l'agent est propre à Windows.
+`demo` charge le profil « comptable » ; `demo --liste` montre les autres (tout dans Chrome, peu de
+répétition, niveau Essentiel, premier jour, audit arrêté après 3 mois), à charger avec `demo web`, etc.
+Un dossier `WORKPRINT_DATA` par profil permet d'en servir plusieurs à la fois (`run --port`).
+
+`run` est bloquant : lancez-le en arrière-plan si votre outil le permet. L'adresse à ouvrir
+(avec la clé locale) s'affiche ; `--port` choisit un autre port si 8765 est pris.
 
 ### B. « Je veux l'essayer pour de vrai sur mon PC »
 
 ```powershell
-.\deploy\build-agent.ps1          # produit dist\WorkprintAgent.exe (quelques minutes)
-.\deploy\try-on-this-pc.ps1       # PowerShell ADMINISTRATEUR ; options : -Org, -Port, -EnableClicks
+.\deploy\build-agent.ps1        # produit dist\Workprint.exe (quelques minutes)
+.\deploy\try-on-this-pc.ps1     # pas besoin d'être administrateur
 ```
 
-Le serveur est installé dans `C:\Workprint`, n'écoute que sur 127.0.0.1, et l'agent démarre avec
-l'écran d'accord. Désinstallation complète : `.\deploy\try-on-this-pc.ps1 -Uninstall`.
-L'exécutable peut aussi être téléchargé depuis les Releases GitHub au lieu d'être construit.
-
-### C. « Je veux le déployer dans mon entreprise »
-
-1. Serveur, sur une machine toujours allumée (admin) :
-   `.\deploy\install-server.ps1 -Org "Nom de la PME" -Port 8765` (options `-InstallDir`,
-   `-LocalOnly`, `-EnableClicks`). Il affiche le mot de passe admin et le jeton d'enrôlement.
-   Alternative Docker : voir le README.
-2. Dashboard → **Paramètres** : mode A (pseudonymisé, recommandé) ou B (nominatif), dates
-   d'audit, services, options, applications exclues.
-3. Agent : `.\deploy\build-agent.ps1`, puis sur chaque poste (admin)
-   `.\deploy\install-agent.ps1 -ServerUrl "http://SERVEUR:8765" -EnrollToken "<jeton>" -AgentExe .\dist\WorkprintAgent.exe`,
-   ou pour un parc `.\deploy\deploy-fleet.ps1 -Computers (Get-Content postes.txt) -ServerUrl ... -EnrollToken ... -AgentExe ...`
-   (WinRM), ou via GPO / Intune.
-4. Fin d'audit : `.\deploy\deploy-fleet.ps1 -Computers (Get-Content postes.txt) -Uninstall`,
-   exporter le rapport, puis supprimer le dossier `data` du serveur.
-
-Recommandez HTTPS (`ssl_certfile` / `ssl_keyfile` dans `data\server.json`) dès que le serveur est
-joignable sur le réseau, et la signature de code de `WorkprintAgent.exe`.
+Le programme est copié dans `%LOCALAPPDATA%\Programs\Workprint` et se lance à chaque ouverture
+de session. L'écran de démarrage s'ouvre dans le navigateur : laissez l'utilisateur le remplir.
+Désinstallation : `.\deploy\try-on-this-pc.ps1 -Uninstall` (`-PurgeData` efface aussi les données).
+`Workprint.exe --quitter` ferme proprement la copie qui tourne (le script s'en sert avant de la remplacer).
 
 ### Dépannage courant
 
 | Symptôme | Piste |
 |---|---|
-| `Agent introuvable : dist\WorkprintAgent.exe` | lancer `.\deploy\build-agent.ps1` d'abord |
+| `Workprint.exe introuvable` | lancer `.\deploy\build-agent.ps1` d'abord |
 | Scripts bloqués (« execution of scripts is disabled ») | `powershell -ExecutionPolicy Bypass -File .\deploy\<script>.ps1` |
-| Dashboard 401 | identifiant `admin` ; mot de passe oublié : `python -m workprint_server set-password` (avec `WORKPRINT_DATA` pointant sur le dossier de données) |
-| Poste absent du dashboard | `WorkprintAgent.exe --status` sur le poste ; vérifier l'URL, le jeton, le pare-feu (port 8765) et que l'utilisateur a accepté |
-| SmartScreen / antivirus bloque l'agent | exécutable non signé : le signer avec `signtool` |
+| Page « Ouvre Workprint depuis son icône, près de l’horloge » | ouvrir le tableau de bord depuis l'icône, ou `%LOCALAPPDATA%\Programs\Workprint\Workprint.exe --ouvrir` |
+| Workprint ne démarre pas, ou rien ne s'affiche | lire `%LOCALAPPDATA%\Workprint\workprint.log` (erreurs et plantages y sont notés) |
+| « Une ancienne version de Workprint (v1) est encore installée » | console PowerShell **administrateur** ouverte avec le compte de la personne : `.\deploy\try-on-this-pc.ps1 -RemoveV1` (retire seulement la v1) |
+| Port 8765 occupé | l'exécutable prend le premier port libre jusqu'à 8784 ; en démo, `run --port 8766` |
+| SmartScreen / antivirus bloque l'exécutable | exécutable non signé : le signer avec `signtool` |
 | Accents cassés dans un `.ps1` modifié | les scripts doivent rester en UTF-8 **avec BOM** (PowerShell 5.1) |
 
 ## Travailler sur le code
@@ -101,36 +87,41 @@ python -m venv .venv
 .\.venv\Scripts\python -m ruff format .
 ```
 
-La CI (`.github/workflows/ci.yml`) lance ruff et pytest sous Windows avec Python 3.11 à 3.13, puis
-construit l'agent.
+La CI (`.github/workflows/ci.yml`) lance ruff et pytest sous Windows avec Python 3.11 à 3.14, puis
+construit `Workprint.exe` et vérifie qu'il contient le catalogue et les fichiers du tableau de bord.
 
 ### Carte du code
 
 | Chemin | Rôle |
 |---|---|
-| `agent/workprint_agent/collectors.py` | fenêtre active, inactivité, verrouillage, réseau, copies |
-| `agent/workprint_agent/clicks.py` | description des clics via UI Automation (option) |
-| `agent/workprint_agent/privacy.py` | **minimisation sur le poste** : expurgation des titres, exclusions |
-| `agent/workprint_agent/consent.py` | écran d'accord affiché au salarié |
-| `agent/workprint_agent/main.py` | boucle principale, icône, pause, retrait, envoi |
-| `server/workprint_server/app.py` | API FastAPI (ingestion agents en Bearer, admin en HTTP Basic) |
-| `server/workprint_server/analytics.py` | temps, séquences répétitives, transferts, procédures, rythmes |
-| `server/workprint_server/labeling.py` + `catalog.json` | reconnaissance des logiciels et SaaS |
-| `server/workprint_server/static/` | dashboard en JS/CSS natifs, sans dépendance ni CDN |
-| `server/workprint_server/report.py` | rapport d'audit HTML imprimable |
-| `server/workprint_server/demo.py` | générateur de la PME fictive |
-| `tests/test_workprint.py` | minimisation, API, endpoints du dashboard |
+| `agent/workprint_agent/main.py` | programme principal : icône, pause, écriture dans la base, tableau de bord, captures |
+| `agent/workprint_agent/collectors.py` | fenêtre active, inactivité, verrouillage, copies, sites visités |
+| `agent/workprint_agent/keyboard.py` | temps passé à taper, collages, corrections (texte au niveau Complet seulement) |
+| `agent/workprint_agent/clicks.py` | boutons cliqués via UI Automation (dès Détaillé) |
+| `agent/workprint_agent/privacy.py` | protections fixes : navigation privée, gestionnaires de mots de passe |
+| `agent/workprint_agent/uia.py`, `win32.py` | UI Automation (champ actif, adresse des pages) et appels Windows |
+| `server/workprint_server/db.py` | base SQLite ; `record` applique le niveau, `drop_above_level` efface |
+| `server/workprint_server/mask.py` | IBAN, cartes, NIR masqués avant écriture |
+| `server/workprint_server/config.py` | réglages de l'audit, jours ouvrés, dossier des données, clé locale |
+| `server/workprint_server/analytics.py` | passages, trajets, frappe et corrections, statistiques par jour |
+| `server/workprint_server/labeling.py` | nom de l'outil : le logiciel, ou le site dans le navigateur (Gmail, Google Sheets…) |
+| `server/workprint_server/favicons.py` | logo des sites déjà vus, lu en lecture seule dans le cache local du navigateur (jamais téléchargé) |
+| `server/workprint_server/app.py` | routes FastAPI, clé locale, contrôle de l'hôte et de l'origine |
+| `server/workprint_server/pages*.py`, `ui.py`, `static/` | pages rendues côté serveur, CSS et JS natifs |
+| `server/workprint_server/report.py` | rapport imprimable (résumé ou complet) |
+| `server/workprint_server/demo.py` | audits fictifs de démonstration, un par profil (`demo --liste`) |
+| `tests/test_workprint.py` | masquage, niveaux, protections, analyse, accès, API |
+| `tests/test_agent.py` | frappe, mots de passe, navigation privée, presse-papiers, veille, arrêt |
+| `tests/test_analytics.py` | détection des passages, faux positifs, démo, performance sur 6 mois |
+| `tests/test_pages.py` | chaque page dans chaque état de l'audit, exports, textes, accessibilité |
 
 ### Conventions
 
-- Tout nouveau type de donnée collectée : minimisé sur le poste, décrit dans `consent.py` et
-  `docs/RGPD.md`, désactivable, et couvert par un test. Changer ce qui est montré au salarié
-  doit lui redemander son accord (`policy_version`).
-- Dans `static/app.js`, toute chaîne venant de la base passe par `esc()` avant d'être insérée en
-  HTML (un test le vérifie).
-- Le dashboard reste sans bibliothèque externe ; thèmes sombre et clair via les variables CSS de
-  `style.css`.
+- Toute chaîne venant de la base passe par `esc()` (`ui.py`) avant d'être insérée en HTML (un test
+  le vérifie).
+- Le tableau de bord reste sans bibliothèque externe. Les POST exigent du JSON et la même origine.
 - Scripts `.ps1` : UTF-8 avec BOM, fins de ligne CRLF, compatibles Windows PowerShell 5.1.
-- Ajouter un logiciel : une entrée dans `catalog.json` (exécutable en minuscules ou domaine, nom,
-  catégorie existante).
-- Variables d'environnement : `WORKPRINT_DATA` (dossier des données du serveur).
+- Ajouter un logiciel : une entrée dans `server/workprint_server/catalog.json` (exécutable en minuscules, domaine ou mot du titre,
+  nom, catégorie existante).
+- Variable d'environnement : `WORKPRINT_DATA` (dossier des données, par défaut
+  `%LOCALAPPDATA%\Workprint`).

@@ -1,6 +1,6 @@
 # Développement : tests et lint (le serveur et l'agent ont leurs propres requirements.txt)
 -r server/requirements.txt
 -r agent/requirements.txt
-pytest>=8
-httpx>=0.27
-ruff>=0.6
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.8

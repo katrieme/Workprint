@@ -1,292 +1,510 @@
-"""Données de démonstration : une PME fictive de 12 postes sur 2 semaines.
+"""Données de démonstration : des audits inventés, un par profil (voir `PROFILS`).
 
-Sert à tester le dashboard et à montrer le rendu avant un déploiement réel.
-Les agents de démo sont préfixés « demo- » et peuvent être effacés depuis le dashboard.
+Le profil par défaut, « comptable », est un audit de 10 jours en cours, au 4e jour (jeudi 4 juin 2026,
+15 h). Les autres servent à vérifier les pages dans d'autres situations : tout dans le navigateur,
+presque rien de répété, niveau Essentiel, premier jour, audit arrêté après 3 mois.
+
+Les gestes sont simulés un par un (fenêtres, copies, collages, frappes) puis passent par le même
+calcul que les vraies données. Les chiffres sont inventés ; les noms de fichiers, de sites et de
+personnes aussi.
 """
 
 from __future__ import annotations
 
 import random
-import uuid
-from datetime import datetime, timedelta
-from datetime import time as dtime
-from zoneinfo import ZoneInfo
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 
-from .config import ServerConfig, database_path
 from .db import Database
+from .labeling import load_catalog
 
-CHROME = ("chrome.exe", "Google Chrome")
+NOW = datetime(2026, 6, 4, 15, 0)
+START = date(2026, 6, 1)
+
+# activité -> (exécutable, titre de fenêtre)
 APPS = {
-    "outlook": (
-        "outlook.exe",
-        "Microsoft Outlook",
-        "Boîte de réception - [email] - Outlook",
-        "",
-        ["outlook.office365.com"],
-    ),
-    "excel": (
-        "excel.exe",
-        "Microsoft Excel",
-        "Suivi_reglements_[n].xlsx - Excel",
-        "xlsx",
-        ["officeclient.microsoft.com"],
-    ),
-    "excel_devis": ("excel.exe", "Microsoft Excel", "Grille_tarifs_[n].xlsx - Excel", "xlsx", []),
-    "word": ("winword.exe", "Microsoft Word", "Devis_client_[n].docx - Word", "docx", []),
-    "ppt": ("powerpnt.exe", "Microsoft PowerPoint", "Comite_direction_[n].pptx - PowerPoint", "pptx", []),
-    "acrobat": (
-        "acrord32.exe",
-        "Adobe Acrobat Reader",
-        "Facture_fournisseur_[n].pdf - Adobe Acrobat Reader",
-        "pdf",
-        [],
-    ),
-    "sage": (
-        "maestria.exe",
-        "Sage 100 Comptabilité",
-        "Sage 100cloud Comptabilité - Saisie journal ACH",
-        "",
-        ["192.168.1.10"],
-    ),
-    "divalto": ("divalto.exe", "Divalto Infinity", "Divalto - Préparation commandes", "", ["192.168.1.12"]),
-    "teams": ("ms-teams.exe", "Microsoft Teams", "Conversation | Microsoft Teams", "", ["teams.microsoft.com"]),
-    "explorer": ("explorer.exe", "Explorateur Windows", "Factures [n]", "", []),
-    "pennylane": (*CHROME, "Pennylane - Transactions à justifier - Google Chrome", "", ["app.pennylane.com"]),
-    "qonto": (*CHROME, "Qonto - Comptes - Google Chrome", "", ["app.qonto.com"]),
-    "hubspot": (*CHROME, "Contacts | HubSpot - Google Chrome", "", ["app-eu1.hubspot.com"]),
-    "linkedin": (*CHROME, "LinkedIn - Google Chrome", "", ["www.linkedin.com"]),
-    "urssaf": (*CHROME, "Mon espace - URSSAF - Google Chrome", "", ["www.urssaf.fr"]),
-    "netent": (*CHROME, "net-entreprises.fr - DSN - Google Chrome", "", ["www.net-entreprises.fr"]),
-    "transporteur": (*CHROME, "Suivi expéditions - Geodis - Google Chrome", "", ["espace-client.geodis.com"]),
-    "google": (*CHROME, "Google - Google Chrome", "", ["www.google.com"]),
-    "youtube": (*CHROME, "YouTube - Google Chrome", "", ["www.youtube.com", "rr3---sn-25ge7nsd.googlevideo.com"]),
-    "metier": ("planprod.exe", "PlanProd Atelier", "PlanProd - Ordonnancement", "", ["192.168.1.15"]),
+    "Outlook": ("outlook.exe", "Boîte de réception - Outlook"),
+    "Excel": ("excel.exe", "Suivi_juin.xlsx - Excel"),
+    "Portail": ("chrome.exe", "Portail fournisseurs - Commandes - Google Chrome"),
+    "Qonto": ("chrome.exe", "Qonto - Transactions - Google Chrome"),
+    "HubSpot": ("chrome.exe", "HubSpot - Contacts - Google Chrome"),
+    "Divalto": ("divalto.exe", "Divalto - Saisie des écritures"),
+    "Acrobat Reader": ("acrord32.exe", "Facture_juin.pdf - Adobe Acrobat Reader"),
+    "Sage": ("sage.exe", "Sage - Comptabilité"),
+    "Word": ("winword.exe", "Courrier.docx - Word"),
+    "Teams": ("ms-teams.exe", "Conversation - Microsoft Teams"),
+}
+APP_NAMES = {
+    "outlook.exe": "Microsoft Outlook",
+    "excel.exe": "Microsoft Excel",
+    "chrome.exe": "Google Chrome",
+    "divalto.exe": "Divalto",
+    "acrord32.exe": "Adobe Acrobat Reader",
+    "sage.exe": "Sage",
+    "winword.exe": "Microsoft Word",
+    "ms-teams.exe": "Microsoft Teams",
 }
 
-# Procédures de clics observées dans chaque outil lors des routines (type, libellé)
-PROCEDURES = {
-    "sage": [
-        ("Bouton", "Nouvelle pièce"),
-        ("Liste déroulante", "Journal"),
-        ("Champ", ""),
-        ("Champ", ""),
-        ("Bouton", "Équilibrer"),
-        ("Bouton", "Valider"),
+# passage type : (geste, activité, secondes) ; "k" = frappe (avec sa probabilité), "r" = lecture seule.
+# Chaque passage simulé est reconnu comme un passage du trajet (voir `simulated`).
+TRAJETS = {
+    "T1": [
+        ("c", "Outlook", 14),
+        ("p", "Excel", 12),
+        ("c", "Outlook", 17),
+        ("p", "Excel", 22),
+        ("p", "Portail", 10),
+        ("k", "Portail", 22, 0.31),
     ],
-    "acrobat": [("Bouton", "Rechercher"), ("Document", "")],
-    "outlook": [("Élément de liste", ""), ("Bouton", "Ouvrir la pièce jointe")],
-    "qonto": [("Onglet", "Transactions"), ("Bouton", "Exporter"), ("Bouton", "CSV")],
-    "excel": [("Onglet", "Données"), ("Bouton", "Coller"), ("Bouton", "Trier")],
-    "pennylane": [("Onglet", "Transactions"), ("Bouton", "Justifier"), ("Bouton", "Ajouter un justificatif")],
-    "hubspot": [("Bouton", "Créer un contact"), ("Champ", ""), ("Bouton", "Enregistrer")],
-    "divalto": [("Bouton", "Nouvelle commande"), ("Champ", ""), ("Bouton", "Ajouter ligne"), ("Bouton", "Valider")],
-    "transporteur": [("Bouton", "Créer une expédition"), ("Champ", ""), ("Bouton", "Imprimer étiquette")],
-    "netent": [("Onglet", "DSN"), ("Bouton", "Déposer"), ("Bouton", "Valider le dépôt")],
-    "word": [("Onglet", "Fichier"), ("Élément de menu", "Exporter en PDF")],
-    "metier": [("Onglet", "Planning"), ("Bouton", "Recalculer"), ("Bouton", "Publier")],
+    "T2": [("c", "Qonto", 30), ("p", "Divalto", 25), ("r", "Divalto", 40)],
+    "T3": [("r", "Acrobat Reader", 8), ("k", "Divalto", 14, 1.0), ("r", "Divalto", 6)],
+    "T4": [("c", "Acrobat Reader", 30), ("p", "Sage", 12), ("k", "Sage", 30, 0.4)],
+    "T5": [("c", "Outlook", 30), ("p", "HubSpot", 40)],
+    "T6": [("c", "Excel", 40), ("p", "Excel", 50)],
+    "T7": [("c", "Portail", 50), ("p", "Outlook", 70)],
+    "T8": [("c", "Divalto", 90), ("p", "Excel", 110)],
+    "T9": [("c", "Outlook", 80), ("p", "Word", 100)],
+    "T10": [("c", "Teams", 30), ("p", "Excel", 30)],
 }
-
-# routine = [(app, (min_s, max_s), copie ?)]
-ROUTINES = {
-    "Comptabilité": [
-        ([("outlook", (20, 60), False), ("acrobat", (30, 90), True), ("sage", (60, 180), False)], 9),
-        (
-            [
-                ("qonto", (40, 120), True),
-                ("excel", (60, 200), False),
-                ("qonto", (30, 90), True),
-                ("excel", (40, 120), False),
-            ],
-            5,
-        ),
-        ([("pennylane", (60, 180), True), ("explorer", (10, 30), False), ("pennylane", (40, 120), False)], 4),
-        ([("excel", (120, 400), True), ("outlook", (40, 120), False)], 2),
-    ],
-    "Commercial": [
-        ([("outlook", (30, 90), True), ("hubspot", (60, 150), False)], 7),
-        ([("excel_devis", (60, 180), True), ("word", (120, 300), False), ("outlook", (30, 90), False)], 4),
-        ([("linkedin", (60, 240), True), ("hubspot", (40, 120), False)], 3),
-    ],
-    "Administration": [
-        ([("excel", (60, 200), True), ("netent", (60, 200), False)], 3),
-        ([("outlook", (30, 100), True), ("word", (60, 200), False), ("outlook", (20, 60), False)], 5),
-        ([("urssaf", (60, 180), True), ("excel", (40, 120), False)], 2),
-    ],
-    "Logistique": [
-        ([("outlook", (20, 60), True), ("divalto", (60, 200), True), ("transporteur", (40, 120), False)], 8),
-        ([("divalto", (60, 180), True), ("excel", (60, 200), False)], 4),
-    ],
-    "Direction": [
-        ([("excel", (120, 400), False), ("ppt", (120, 400), True)], 2),
-        ([("outlook", (60, 200), False), ("teams", (60, 300), False)], 5),
-    ],
-    "Production": [
-        ([("metier", (120, 400), True), ("excel", (60, 200), False)], 5),
-        ([("outlook", (30, 90), False), ("metier", (60, 300), False)], 3),
-    ],
+# passages par jour (lundi → jeudi ; les jours suivants reprennent la même semaine)
+COUNTS = {
+    "T1": [33, 32, 28, 29],
+    "T2": [16, 18, 12, 12],
+    "T3": [14, 34, 22, 30],
+    "T4": [2, 5, 3, 4],
+    "T5": [4, 8, 6, 6],
+    "T6": [2, 6, 4, 4],
+    "T7": [1, 2, 1, 1],
+    "T8": [0, 1, 1, 1],
+    "T9": [0, 1, 1, 1],
+    "T10": [0, 1, 1, 1],
 }
-FILLERS = {
-    "Comptabilité": ["outlook", "excel", "teams", "google"],
-    "Commercial": ["outlook", "hubspot", "teams", "google", "linkedin"],
-    "Administration": ["outlook", "word", "excel", "teams"],
-    "Logistique": ["outlook", "divalto", "excel", "teams"],
-    "Direction": ["outlook", "teams", "excel", "ppt", "google"],
-    "Production": ["metier", "outlook", "excel"],
-}
-STAFF = [
-    ("Comptabilité", "Claire Martin"),
-    ("Comptabilité", "Julien Petit"),
-    ("Comptabilité", "Sophie Bernard"),
-    ("Commercial", "Thomas Robert"),
-    ("Commercial", "Léa Richard"),
-    ("Commercial", "Hugo Durand"),
-    ("Administration", "Nadia Moreau"),
-    ("Logistique", "Karim Laurent"),
-    ("Logistique", "Emma Simon"),
-    ("Logistique", "Lucas Michel"),
-    ("Direction", "Isabelle Lefebvre"),
-    ("Production", "Marc Garcia"),
+# (heure de début, trajet, part des passages du jour)
+SCHEDULE = [
+    ("08:06", "T1", 0.31),
+    ("09:05", "T2", 1.0),
+    ("09:58", "T10", 1.0),
+    ("10:02", "T1", 0.17),
+    ("10:40", "T3", 1.0),
+    ("11:20", "T1", 0.2),
+    ("11:40", "T9", 1.0),
+    ("11:50", "T5", 1.0),
+    ("13:32", "T1", 0.24),
+    ("14:10", "T6", 1.0),
+    ("14:25", "T7", 1.0),
+    ("14:40", "T8", 1.0),
+    ("15:05", "T1", 1.0),
+    ("16:42", "T4", 1.0),
 ]
+# Ce que montrent les pages au jeudi 15 h (vérifié par tests/test_analytics.py) : chaque passage simulé
+# est reconnu une fois. Outlook → Excel → Portail : 120 passages de 2 min 32 (40 avec une saisie),
+# Qonto → Divalto 58 de 1 min 27, Acrobat Reader → Divalto 100 de 29 s (tous tapés), Outlook → HubSpot
+# 24 de 1 min 18, Excel → Excel 16, Acrobat Reader → Sage 10, Portail → Outlook 5, et 3 chacun pour
+# Divalto → Excel, Outlook → Word et Teams → Excel. Recopié : 2 h 14, 2 h 40, 2 h 08, puis 2 h 05 le
+# jeudi à 15 h, soit 2 h 20 par jour complet en moyenne (9,1 h en tout).
+SCALE = {"T1": 1.95, "T2": 2.0, "T3": 1.0}
+FILLER = ["Outlook", "Outlook", "Excel", "Teams", "Divalto"]
 
 
-def _iso(dt: datetime) -> str:
-    return dt.astimezone(ZoneInfo("UTC")).isoformat(timespec="seconds")
+@dataclass(frozen=True)
+class Work:
+    """Une façon de travailler : logiciels et sites, passages types et journée type."""
+
+    apps: dict  # activité -> (exécutable, titre de fenêtre[, adresse])
+    app_names: dict
+    trajets: dict
+    counts: dict  # passages par jour ; les jours suivants reprennent la même série
+    schedule: list
+    filler: list  # ce qui remplit le temps entre deux passages
+    scale: dict = field(default_factory=dict)
+    filler_typing: tuple = ("Outlook",)  # où l'on tape en dehors des passages
+    copy_text: dict = field(default_factory=dict)  # texte copié (noté au niveau Complet seulement)
+    typed_text: dict = field(default_factory=dict)  # texte tapé (idem)
 
 
-def _day_events(rng: random.Random, dept: str, day: datetime, tz) -> list[dict]:
-    events: list[dict] = []
-    net: dict[tuple, list] = {}
+COMPTABLE = Work(APPS, APP_NAMES, TRAJETS, COUNTS, SCHEDULE, FILLER, SCALE)
 
-    def focus(key: str, start: datetime, seconds: float, copy: bool, routine: bool = False) -> datetime:
-        exe, name, title, ext, hosts = APPS[key]
-        end = start + timedelta(seconds=seconds)
-        proc = PROCEDURES.get(key, [])
-        if proc and (routine or rng.random() < 0.3):
-            clicks = proc if routine else rng.sample(proc, k=min(len(proc), rng.randint(1, 2)))
-            step = seconds / (len(clicks) + 1)
-            for k, (control, label) in enumerate(clicks):
-                ts = start + timedelta(seconds=step * (k + 1) + rng.uniform(-1, 1))
-                events.append(
-                    {
-                        "type": "click",
-                        "ts": _iso(ts),
-                        "app": exe,
-                        "control": control,
-                        "name": label,
-                        "automation_id": "",
-                    }
-                )
-        events.append(
-            {
-                "type": "focus",
-                "start": _iso(start),
-                "end": _iso(end),
-                "app": exe,
-                "app_name": name,
-                "title": title,
-                "doc_ext": ext,
-            }
-        )
-        if copy:
-            events.append(
-                {"type": "clip", "ts": _iso(start + timedelta(seconds=seconds * rng.uniform(0.5, 0.95))), "app": exe}
-            )
-        for h in hosts:
-            k = (exe, h)
-            if k in net:
-                net[k][1] = end
-                net[k][2] += max(1, int(seconds // 30))
-            else:
-                net[k] = [start, end, max(1, int(seconds // 30))]
-        return end
+# -- « Tout dans Chrome » : presque tout se fait dans le navigateur, au niveau Complet --------------
+CHROME = " - Google Chrome"
+WEB = Work(
+    apps={
+        "Gmail": (
+            "chrome.exe",
+            "Boîte de réception (12) - studio@exemple.fr - Gmail" + CHROME,
+            "https://mail.google.com/mail/u/0/#inbox",
+        ),
+        "Google Sheets": (
+            "chrome.exe",
+            "Suivi devis 2026 - Google Sheets" + CHROME,
+            "https://docs.google.com/spreadsheets/d/1AbCdEf/edit",
+        ),
+        "Google Docs": (
+            "chrome.exe",
+            "Proposition commerciale - Google Docs" + CHROME,
+            "https://docs.google.com/document/d/1XyZ/edit",
+        ),
+        "Notion": ("chrome.exe", "Clients | Notion" + CHROME, "https://www.notion.so/studio/Clients"),
+        "Dribbble": ("chrome.exe", "Shots populaires | Dribbble" + CHROME, "https://dribbble.com/shots/popular"),
+        "Pennylane": ("chrome.exe", "Factures - Pennylane" + CHROME, "https://app.pennylane.com/factures"),
+        "Figma": ("figma.exe", "Maquette site vitrine – Figma"),
+        "Claude": ("claude.exe", "Claude"),
+        "Slack": ("slack.exe", "général (Canal) - Studio Lumen - Slack"),
+    },
+    app_names={"chrome.exe": "Google Chrome", "figma.exe": "Figma", "claude.exe": "Claude", "slack.exe": "Slack"},
+    trajets={
+        "W1": [
+            ("c", "Gmail", 14),
+            ("p", "Google Sheets", 10),
+            ("c", "Gmail", 8),
+            ("p", "Google Sheets", 9),
+            ("k", "Google Sheets", 12, 0.5),
+        ],
+        "W2": [
+            ("c", "Gmail", 10),
+            ("p", "Claude", 6),
+            ("k", "Claude", 14, 0.8),
+            ("r", "Claude", 18),
+            ("c", "Claude", 5),
+            ("p", "Gmail", 8),
+            ("k", "Gmail", 20, 0.6),
+        ],
+        "W3": [("c", "Google Sheets", 10), ("p", "Notion", 12), ("k", "Notion", 10, 0.4)],
+        "W4": [("c", "Gmail", 14), ("p", "Pennylane", 10), ("k", "Pennylane", 16, 1.0)],
+        "W5": [("c", "Figma", 16), ("p", "Slack", 7)],
+        "W6": [("r", "Dribbble", 26), ("c", "Dribbble", 4), ("p", "Figma", 20)],
+        "W7": [("c", "Notion", 14), ("p", "Google Docs", 16)],
+    },
+    counts={
+        "W1": [18, 22, 20, 19],
+        "W2": [9, 12, 10, 11],
+        "W3": [6, 8, 7, 6],
+        "W4": [3, 4, 2, 5],
+        "W5": [5, 6, 4, 6],
+        "W6": [4, 3, 5, 4],
+        "W7": [1, 2, 1, 2],
+    },
+    schedule=[
+        ("08:40", "W1", 0.4),
+        ("09:30", "W2", 0.5),
+        ("10:15", "W4", 1.0),
+        ("10:45", "W6", 1.0),
+        ("11:30", "W5", 0.5),
+        ("13:45", "W1", 1.0),
+        ("14:40", "W3", 1.0),
+        ("15:20", "W2", 1.0),
+        ("16:10", "W5", 1.0),
+        ("16:40", "W7", 1.0),
+    ],
+    filler=["Gmail", "Gmail", "Slack", "Notion", "Dribbble", "Figma", "Claude"],
+    scale={},
+    filler_typing=("Gmail", "Slack", "Claude"),
+    copy_text={
+        "Gmail": [
+            "Devis D-2026-118, refonte du site vitrine",
+            "Réf. client LUM-0457",
+            "RIB : FR76 3000 6000 0112 3456 7890 189",
+            "Livraison souhaitée le 15 juin",
+        ],
+        "Google Sheets": ["LUM-0457\tBoulangerie Martin\t2 400 €", "LUM-0461\tCabinet Roux\t1 150 €"],
+        "Claude": ["Bonjour, merci pour votre retour. Vous trouverez ci-joint le devis mis à jour."],
+        "Figma": ["Accueil v3", "Palette : #1D4ED8, #F59E0B"],
+        "Dribbble": ["https://dribbble.com/shots/inspiration-boulangerie"],
+        "Notion": ["Boulangerie Martin : site vitrine, 3 pages, livraison le 15 juin"],
+    },
+    typed_text={
+        "Gmail": ["Bonjour, je vous renvoie le devis corrigé. Bonne journée", "Merci, c'est noté pour jeudi."],
+        "Claude": ["Reformule ce mail en plus court et plus poli", "Résume les demandes du client en 3 points"],
+        "Google Sheets": ["envoyé", "en attente", "signé"],
+        "Pennylane": ["Facture F-2026-061 Boulangerie Martin"],
+        "Notion": ["À relancer lundi"],
+        "Slack": ["Nouvelle version de l'accueil en ligne", "Je regarde ça cet après-midi"],
+    },
+)
 
-    blocks = [(dtime(8, 30), dtime(12, 15)), (dtime(13, 30), dtime(17, 45))]
-    routines = ROUTINES[dept]
-    weights = [w for _, w in routines]
-    for b0, b1 in blocks:
-        t = datetime.combine(day.date(), b0, tz) + timedelta(minutes=rng.randint(-10, 20))
-        end = datetime.combine(day.date(), b1, tz) + timedelta(minutes=rng.randint(-15, 20))
-        events.append({"type": "session", "ts": _iso(t), "kind": "unlock"})
-        while t < end:
-            r = rng.random()
-            if r < 0.45:
-                seq = rng.choices([s for s, _ in routines], weights)[0]
-                for key, (lo, hi), copy in seq:
-                    t = focus(key, t, rng.uniform(lo, hi), copy and rng.random() < 0.85, routine=True)
-                    t += timedelta(seconds=rng.uniform(1, 6))
-            elif r < 0.9:
-                key = rng.choice(FILLERS[dept])
-                t = focus(key, t, rng.uniform(30, 600), rng.random() < 0.1)
-            elif r < 0.95:
-                idle = rng.uniform(180, 900)
-                events.append({"type": "idle", "start": _iso(t), "end": _iso(t + timedelta(seconds=idle))})
-                t += timedelta(seconds=idle)
-            else:
-                t = focus("youtube" if rng.random() < 0.5 else "google", t, rng.uniform(60, 300), False)
-        events.append({"type": "session", "ts": _iso(t), "kind": "lock"})
-    for (exe, host), (s, e, n) in net.items():
-        events.append(
-            {
-                "type": "net",
-                "start": _iso(s),
-                "end": _iso(e),
-                "app": exe,
-                "host": host,
-                "port": 443 if not host.startswith("192.") else 1433,
-                "samples": n,
-                "lan": host.startswith("192."),
-            }
-        )
-    events.append(
-        {
-            "type": "net",
-            "start": _iso(day.replace(hour=9)),
-            "end": _iso(day.replace(hour=17)),
-            "app": "svchost.exe",
-            "host": "ctldl.windowsupdate.com",
-            "port": 443,
-            "samples": 40,
-            "lan": False,
-        }
+# -- « Peu de répétition » : beaucoup de frappe, des copies, mais jamais 3 fois le même chemin ------
+VARIE = Work(
+    apps={
+        "Outlook": APPS["Outlook"],
+        "Excel": ("excel.exe", "Budget_service.xlsx - Excel"),
+        "Word": ("winword.exe", "Compte rendu réunion.docx - Word"),
+        "PowerPoint": ("powerpnt.exe", "Bilan trimestriel.pptx - PowerPoint"),
+        "Teams": APPS["Teams"],
+        "Acrobat Reader": ("acrord32.exe", "Contrat_cadre.pdf - Adobe Acrobat Reader"),
+        "LinkedIn": ("chrome.exe", "(3) Fil d'actualité | LinkedIn" + CHROME),
+    },
+    app_names={**APP_NAMES, "powerpnt.exe": "Microsoft PowerPoint"},
+    trajets={
+        "V1": [("c", "Outlook", 20), ("p", "Word", 15)],
+        "V2": [("c", "Excel", 20), ("p", "PowerPoint", 25)],
+        "V3": [("c", "Acrobat Reader", 15), ("p", "Excel", 10)],
+        "V4": [("c", "Teams", 10), ("p", "Outlook", 15)],
+        "V5": [("c", "Word", 12), ("p", "Teams", 10)],
+        "V6": [("c", "LinkedIn", 10), ("p", "Excel", 10)],
+        "V7": [("c", "PowerPoint", 10), ("p", "Word", 12)],
+        "V8": [("c", "Acrobat Reader", 20), ("p", "Outlook", 15)],
+    },
+    counts={key: [1, 1] for key in ("V1", "V2", "V3", "V4")} | {key: [1, 0] for key in ("V5", "V6", "V7", "V8")},
+    schedule=[
+        ("08:50", "V1", 1.0),
+        ("09:40", "V2", 1.0),
+        ("10:30", "V5", 1.0),
+        ("11:15", "V3", 1.0),
+        ("14:00", "V6", 1.0),
+        ("14:50", "V4", 1.0),
+        ("15:40", "V7", 1.0),
+        ("16:30", "V8", 1.0),
+    ],
+    filler=["Word", "Word", "Outlook", "Excel", "Teams", "PowerPoint"],
+    filler_typing=("Word", "Outlook", "Teams"),
+)
+
+
+@dataclass(frozen=True)
+class Profil:
+    """Une personne fictive et l'état de son audit au moment figé de la démo."""
+
+    name: str
+    story: str
+    work: Work
+    now: datetime
+    start: date = START
+    level: str = "detailed"
+    duration: str = "10d"
+    started_at: datetime | None = None  # l'heure du clic sur « Lancer l'audit », le premier jour
+    stopped_at: datetime | None = None  # audit arrêté avant sa fin prévue
+    excluded: list = field(
+        default_factory=lambda: [
+            {"key": "whatsapp.exe", "label": "WhatsApp"},
+            {"key": "banque", "label": "Banque en ligne"},
+        ]
     )
-    return events
 
 
-def seed(cfg: ServerConfig, agents: int = 12, days: int = 10, db: Database | None = None) -> None:
-    db = db or Database(database_path())
-    tz = ZoneInfo(cfg.get("timezone", "Europe/Paris"))
-    rng = random.Random(42)
-    named = cfg.policy["privacy_mode"] == "named"
-    today = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
-    workdays = []
-    d = today - timedelta(days=1)
-    while len(workdays) < days:
-        if d.weekday() < 5:
-            workdays.append(d)
-        d -= timedelta(days=1)
-    workdays.reverse()
+PROFILS = {
+    "comptable": Profil("Comptable", "Outlook, Excel et Divalto, beaucoup de recopie", COMPTABLE, NOW),
+    "web": Profil(
+        "Tout dans Chrome",
+        "Gmail, Google Sheets, Notion, Dribbble et Claude, au niveau Complet",
+        WEB,
+        datetime(2026, 6, 3, 16, 30),
+        level="complete",
+        excluded=[{"key": "youtube", "label": "YouTube"}],
+    ),
+    "varie": Profil(
+        "Peu de répétition",
+        "beaucoup de frappe, presque rien de recopié",
+        VARIE,
+        datetime(2026, 6, 2, 17, 0),
+        duration="5d",
+        excluded=[],
+    ),
+    "essentiel": Profil(
+        "Niveau Essentiel", "la même journée que Comptable, sans titres ni sites", COMPTABLE, NOW, level="essential"
+    ),
+    "premier-jour": Profil(
+        "Premier jour",
+        "l'audit vient d'être lancé",
+        COMPTABLE,
+        datetime(2026, 6, 1, 9, 40),
+        started_at=datetime(2026, 6, 1, 8, 55),
+        excluded=[],
+    ),
+    "trois-mois": Profil(
+        "Arrêté après 3 mois",
+        "un audit de 6 mois arrêté au bout de 3",
+        COMPTABLE,
+        datetime(2026, 4, 8, 10, 0),
+        start=date(2026, 1, 5),
+        duration="6m",
+        stopped_at=datetime(2026, 4, 3, 17, 30),
+    ),
+}
 
-    total = 0
-    for i in range(agents):
-        dept, person = STAFF[i % len(STAFF)]
-        agent_id = f"demo-{uuid.UUID(int=rng.getrandbits(128))}"
-        ident = {
-            "agent_id": agent_id,
-            "mode": "named" if named else "pseudonymized",
-            "department": dept,
-            "consent_at": _iso(workdays[0]),
-            "agent_version": "demo",
-            "os": "Windows-11-demo",
-            "policy_version": cfg.policy.get("policy_version", 1),
-        }
-        if named:
-            ident.update(username=f"PME\\{person.split()[0].lower()}", display_name=person, machine=f"PC-{i + 1:02d}")
-        else:
-            ident.update(user_key=f"demo{i:02d}", machine_key=f"demopc{i:02d}")
-        db.register_agent(ident)
-        for day in workdays:
-            if rng.random() < 0.08:  # congé
-                continue
-            events = _day_events(rng, dept, day, tz)
-            total += sum(v for k, v in db.ingest(agent_id, events).items() if k != "rejected")
-    print(f"Démo : {agents} postes, {len(workdays)} jours, {total} événements chargés.")
+
+class _Gen:
+    def __init__(self, rnd: random.Random, stop: datetime, done: Counter, work: Work = COMPTABLE):
+        self.rnd = rnd
+        self.stop = stop.timestamp()
+        self.events: list[dict] = []
+        self.cur: dict | None = None
+        self.done = done
+        self.work = work
+
+    def iso(self, ts: float) -> str:
+        return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
+
+    def focus(self, label: str, t0: float, t1: float) -> None:
+        if t0 >= self.stop:
+            return
+        t1 = min(t1, self.stop)
+        exe, title, *url = self.work.apps[label]
+        if self.cur and self.cur["label"] == label and abs(self.cur["end"] - t0) < 1:
+            self.cur["end"] = t1
+            return
+        self.close()
+        self.cur = {"label": label, "start": t0, "end": t1, "app": exe, "title": title, "url": url[0] if url else ""}
+
+    def close(self) -> None:
+        if self.cur and self.cur["end"] - self.cur["start"] >= 1:
+            c = self.cur
+            ev = {
+                "type": "focus",
+                "start": self.iso(c["start"]),
+                "end": self.iso(c["end"]),
+                "app": c["app"],
+                "app_name": self.work.app_names[c["app"]],
+                "title": c["title"],
+                "doc_ext": "xlsx" if "xlsx" in c["title"] else ("pdf" if ".pdf" in c["title"] else ""),
+            }
+            if c["url"]:
+                ev["url"] = c["url"]
+            self.events.append(ev)
+        self.cur = None
+
+    def ev(self, etype: str, ts: float, **kw) -> None:
+        if ts < self.stop:
+            self.events.append({"type": etype, "ts": self.iso(ts), **kw})
+
+    def typing(self, label: str, t0: float, t1: float, deletes: int) -> None:
+        if t0 < self.stop:
+            keys = int((min(t1, self.stop) - t0) * self.rnd.uniform(2.2, 3.4))
+            ev = {
+                "type": "typing",
+                "start": self.iso(t0),
+                "end": self.iso(min(t1, self.stop)),
+                "app": self.work.apps[label][0],
+                "keys": keys,
+                "deletes": deletes,
+            }
+            if label in self.work.typed_text:
+                ev["text"] = self.rnd.choice(self.work.typed_text[label])
+            self.events.append(ev)
+
+    def passage(self, key: str, t: float) -> float:
+        if t < self.stop:
+            self.done[key] += 1
+        for step in self.work.trajets[key]:
+            kind, label, sec = step[0], step[1], step[2]
+            sec = sec * self.work.scale.get(key, 1.5) * self.rnd.uniform(0.82, 1.2)
+            if kind == "k":
+                if self.rnd.random() > step[3]:
+                    continue
+                self.focus(label, t, t + sec)
+                deletes = self.rnd.randint(1, 4) if self.rnd.random() < 0.3 else 0
+                self.typing(label, t + 1, t + sec - 1, deletes)
+            else:
+                self.focus(label, t, t + sec)
+                exe = self.work.apps[label][0]
+                if kind == "c":
+                    extra = (
+                        {"text": self.rnd.choice(self.work.copy_text[label])} if label in self.work.copy_text else {}
+                    )
+                    self.ev("copy", t + sec * 0.6, app=exe, **extra)
+                elif kind == "p":
+                    self.ev("paste", t + 2, app=exe)
+            t += sec
+        return t
+
+    def filler(self, t: float, until: float, avoid: str = "") -> float:
+        while t < until - 20:
+            label = self.rnd.choice([a for a in self.work.filler if a != avoid])
+            avoid = ""
+            sec = min(until - t, self.rnd.uniform(60, 260))
+            self.focus(label, t, t + sec)
+            if label in self.work.filler_typing and sec > 90 and self.rnd.random() < 0.5:
+                self.typing(label, t + 40, t + 40 + self.rnd.uniform(20, 50), 0)
+            t += sec
+        return max(t, until)
+
+
+def _ts(day: date, hhmm: str) -> float:
+    h, m = map(int, hhmm.split(":"))
+    return datetime.combine(day, datetime.min.time()).replace(hour=h, minute=m).timestamp()
+
+
+def generate(now: datetime = NOW, seed: int = 4, work: Work = COMPTABLE, start: date = START) -> list[dict]:
+    return _simulate(now, seed, work, start)[0]
+
+
+def simulated(now: datetime = NOW, seed: int = 4, work: Work = COMPTABLE, start: date = START) -> Counter:
+    """Passages simulés de chaque trajet (commencés avant `now`)."""
+    return _simulate(now, seed, work, start)[1]
+
+
+def _simulate(now: datetime, seed: int, work: Work = COMPTABLE, start: date = START) -> tuple[list[dict], Counter]:
+    rnd = random.Random(seed)
+    events: list[dict] = []
+    done: Counter = Counter()
+    day = start
+    k = 0
+    period = len(next(iter(work.counts.values())))
+    while day <= now.date():
+        if day.weekday() < 5:
+            g = _Gen(
+                rnd,
+                now if day == now.date() else datetime.combine(day, datetime.min.time()).replace(hour=18),
+                done,
+                work,
+            )
+            g.ev("session", _ts(day, "07:58"), kind="start")
+            col = k % period  # les jours suivants reprennent la même série
+            left = {key: work.counts[key][col] for key in work.counts}
+            t = _ts(day, "08:00")
+            lunch0, lunch1 = _ts(day, "12:15"), _ts(day, "13:30")
+            for hhmm, key, share in work.schedule:
+                at = _ts(day, hhmm)
+                if at > t:
+                    if t < lunch0 <= at:
+                        t = g.filler(t, lunch0)
+                        g.close()
+                        g.events.append({"type": "idle", "start": g.iso(lunch0), "end": g.iso(min(lunch1, g.stop))})
+                        t = lunch1
+                    t = g.filler(t, at)
+                n = left[key] if share >= 1 else round(work.counts[key][col] * share)
+                n = min(n, left[key])
+                for _ in range(n):
+                    t = g.passage(key, t)
+                    if rnd.random() < 0.15:  # une pause dans un autre logiciel
+                        t = g.filler(t, t + rnd.uniform(60, 180), avoid=work.trajets[key][-1][1])
+                left[key] -= n
+            g.filler(t, _ts(day, "18:00"))
+            g.close()
+            events.extend(g.events)
+            k += 1
+        day += timedelta(1)
+    return events, done
+
+
+def seed(db: Database, now: datetime | None = None, profil: str = "comptable") -> Profil:
+    """Charge l'audit fictif d'un profil (efface les données). `now` remplace le moment figé du profil."""
+    p = PROFILS[profil]
+    now = now or p.now
+    db.erase_all()
+    db.seed_labels(load_catalog())
+    if p.work is COMPTABLE:
+        with db.conn() as c:
+            c.execute(
+                "INSERT OR REPLACE INTO labels VALUES"
+                " ('title', 'portail fournisseurs', 'Portail', 'Métier / Production', 'manual')"
+            )
+    extra = {}
+    if p.started_at:
+        extra["started_at"] = p.started_at.timestamp()
+    if p.stopped_at:
+        extra.update(stopped_on=p.stopped_at.date().isoformat(), stopped_at=p.stopped_at.timestamp())
+    db.set_settings(
+        status="stopped" if p.stopped_at else "running",
+        level=p.level,
+        duration=p.duration,
+        start=p.start.isoformat(),
+        hourly_cost=35,
+        demo=True,
+        demo_profile=profil,
+        demo_now=now.isoformat(timespec="minutes"),
+        excluded=p.excluded,
+        **extra,
+    )
+    until = min(now, p.stopped_at) if p.stopped_at else now
+    db.record(generate(until, work=p.work, start=p.start), p.level)
+    return p

@@ -11,12 +11,14 @@ build/
 dist/
 *.spec
 
-# Données du serveur : base, configuration avec secrets (mot de passe, jeton, sel)
+# Données de Workprint : base, clé locale, captures d'écran
 data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
-server.json
+cle-locale.txt
+port.txt
+captures/
 *.log
 
 # Certificats et clés
@@ -25,9 +27,11 @@ server.json
 *.pfx
 *.p12
 
-# Exports d'audit (ne jamais publier les données d'une entreprise)
+# Exports d'audit (ne jamais publier de données réelles)
 *.zip
 rapport*.html
+workprint-*.csv
+workprint-*.json
 
 # Éditeurs et système
 .vscode/

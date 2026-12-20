@@ -1,174 +1,300 @@
-"""Configuration du serveur : data/server.json (créé par `python -m workprint_server init`)."""
+"""Réglages de l'audit et dossier des données.
+
+Tout est local : les données vont dans %LOCALAPPDATA%\\Workprint (ou WORKPRINT_DATA), les réglages
+dans la table `settings` de la base. Il n'y a ni compte, ni mot de passe, ni serveur distant :
+le tableau de bord n'écoute que sur 127.0.0.1 et demande une clé locale tirée au hasard.
+"""
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
+import calendar
+import copy
 import os
+import re
 import secrets
-import threading
+import sys
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from functools import cached_property, lru_cache
 from pathlib import Path
 
-DEFAULT_POLICY = {
-    "org_name": "Votre entreprise",
-    "contact": "",
-    "purpose": "Cartographier les outils et les tâches répétitives avant l'audit de transformation",
-    "privacy_mode": "pseudonymized",
-    "title_mode": "redacted",
-    "audit_start": "",
-    "audit_end": "",
-    "departments": ["Direction", "Comptabilité", "Commercial", "Administration", "Production", "Logistique"],
-    "collect_network": True,
-    "collect_clipboard_events": True,
-    "collect_clicks": False,
-    "excluded_apps": [],
+DEFAULTS = {
+    "status": "setup",  # setup -> running -> finished (ou stopped)
+    "level": "detailed",  # essential | detailed | complete
+    "duration": "10d",  # 5d | 10d | 1m | 6m
+    "start": "",  # premier jour de l'audit (ISO)
+    "hourly_cost": 35,
+    "show_euros": True,
+    "erase_at_end": True,
+    "erase_after_days": 30,
+    "excluded": [],  # [{"key": "whatsapp.exe", "label": "WhatsApp"}] ; une clé sans .exe vise un site
+    "paused_until": 0,
     "idle_threshold_s": 120,
-    "sample_interval_s": 1.0,
-    "network_interval_s": 30,
-    "upload_interval_s": 60,
-    "policy_version": 1,
+    "day_start_hour": 0,  # des journées de 24 h : tout ce qui se passe dans la journée compte
+    "day_end_hour": 24,
 }
 
-EDITABLE_POLICY_KEYS = {
-    "org_name",
-    "contact",
-    "purpose",
-    "privacy_mode",
-    "title_mode",
-    "audit_start",
-    "audit_end",
-    "departments",
-    "collect_network",
-    "collect_clipboard_events",
-    "collect_clicks",
-    "excluded_apps",
-    "idle_threshold_s",
-}
-
-
-# Ancien nom du produit (avant Workprint) : on reprend ses données et réglages sans rien perdre.
-LEGACY_NAME = "taskscope"
+DURATIONS = {"5d": "5 jours", "10d": "10 jours", "1m": "1 mois", "6m": "6 mois"}
+LEVELS_ORDER = ("essential", "detailed", "complete")
+# Caractères invisibles que certains titres contiennent (« Microsoft\u200b Edge »).
+INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
 
 
 def data_dir() -> Path:
-    env = os.environ.get("WORKPRINT_DATA") or os.environ.get(f"{LEGACY_NAME.upper()}_DATA")
-    path = Path(env) if env else Path.cwd() / "data"
+    env = os.environ.get("WORKPRINT_DATA")
+    if env:
+        path = Path(env)
+    elif sys.platform == "win32":
+        path = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Workprint"
+    else:
+        path = Path.home() / ".workprint"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def database_path() -> Path:
-    """Chemin de la base ; renomme l'ancienne base (taskscope.sqlite) si elle est seule."""
-    folder = data_dir()
-    new = folder / "workprint.sqlite"
-    old = folder / f"{LEGACY_NAME}.sqlite"
-    if not new.exists() and old.exists():
-        for suffix in ("", "-wal", "-shm"):
-            src = folder / f"{LEGACY_NAME}.sqlite{suffix}"
-            if src.exists():
-                src.rename(folder / f"workprint.sqlite{suffix}")
-    return new
+    return data_dir() / "workprint.sqlite"
 
 
-def hash_password(password: str, salt: str | None = None) -> str:
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 200_000).hex()
-    return f"pbkdf2${salt}${digest}"
-
-
-def check_password(password: str, stored: str) -> bool:
+def local_key() -> str:
+    """Clé locale qui ouvre le tableau de bord (créée au premier lancement)."""
+    path = data_dir() / "cle-locale.txt"
     try:
-        _, salt, _ = stored.split("$")
-    except ValueError:
-        return False
-    return hmac.compare_digest(hash_password(password, salt), stored)
+        key = path.read_text(encoding="utf-8").strip()
+        if len(key) >= 32:
+            return key
+    except FileNotFoundError:
+        pass
+    key = secrets.token_urlsafe(32)
+    path.write_text(key, encoding="utf-8")
+    return key
 
 
-class ServerConfig:
-    def __init__(self, path: Path | None = None):
-        self.path = path or data_dir() / "server.json"
-        self._lock = threading.Lock()
-        self.data = json.loads(self.path.read_text(encoding="utf-8-sig"))
-        merged = dict(DEFAULT_POLICY)
-        merged.update(self.data.get("policy", {}))
-        self.data["policy"] = merged
+# -- jours ouvrés -----------------------------------------------------------------
+
+
+def _easter(year: int) -> date:
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    m = (32 + 2 * e + 2 * i - h - k) % 7
+    n = (a + 11 * h + 22 * m) // 451
+    month = (h + m - 7 * n + 114) // 31
+    day = (h + m - 7 * n + 114) % 31 + 1
+    return date(year, month, day)
+
+
+@lru_cache(maxsize=32)
+def french_holidays(year: int) -> frozenset[date]:
+    easter = _easter(year)
+    fixed = [(1, 1), (5, 1), (5, 8), (7, 14), (8, 15), (11, 1), (11, 11), (12, 25)]
+    return frozenset({date(year, m, d) for m, d in fixed}) | {
+        easter + timedelta(1),
+        easter + timedelta(39),
+        easter + timedelta(50),
+    }
+
+
+def is_workday(d: date) -> bool:
+    return d.weekday() < 5 and d not in french_holidays(d.year)
+
+
+def next_workday(d: date) -> date:
+    while not is_workday(d):
+        d += timedelta(1)
+    return d
+
+
+PAUSE_FOREVER = datetime(2999, 1, 1)  # pause sans fin : jusqu'à « Reprendre »
+
+
+def pause_end(now: datetime, minutes: int, day_start_hour: int = 8) -> datetime:
+    """Fin d'une pause. `minutes == 0` : jusqu'au début de la prochaine journée de travail ;
+    `minutes < 0` : sans fin, jusqu'à ce que la personne reprenne."""
+    if minutes < 0:
+        return PAUSE_FOREVER
+    if minutes == 0:
+        return datetime.combine(next_workday(now.date() + timedelta(1)), datetime.min.time()) + timedelta(
+            hours=int(day_start_hour)
+        )
+    return now + timedelta(minutes=min(minutes, 24 * 60))
+
+
+def pause_label(today: date) -> str:
+    """« Jusqu’à demain » ou « Jusqu’à lundi » : la pause longue reprend au prochain jour ouvré."""
+    nxt = next_workday(today + timedelta(1))
+    jours = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+    return "Jusqu’à demain" if nxt == today + timedelta(1) else "Jusqu’à %s" % jours[nxt.weekday()]
+
+
+def _months_end(d: date, months: int) -> date:
+    """Dernier jour d'une période de `months` mois commencée le jour `d`.
+
+    Du 15 mars : 14 avril. Du 31 mars : 30 avril (avril n'a pas de 31, le dernier jour d'avril est gardé).
+    """
+    m = d.month - 1 + months
+    y, m = d.year + m // 12, m % 12 + 1
+    last = calendar.monthrange(y, m)[1]
+    if d.day > last:
+        return date(y, m, last)
+    return date(y, m, d.day) - timedelta(1)
+
+
+def audit_days(start: date, duration: str) -> list[date]:
+    """Jours couverts par l'audit : le jour du lancement (Jour 1, même un week-end ou un jour férié),
+    puis les jours ouvrés."""
+    days: list[date] = [start]
+    if duration in ("5d", "10d"):
+        want = int(duration[:-1])
+        d = start + timedelta(1)
+        while len(days) < want:
+            if is_workday(d):
+                days.append(d)
+            d += timedelta(1)
+        return days
+    months = 6 if duration == "6m" else 1
+    end = _months_end(start, months)
+    d = start + timedelta(1)
+    while d <= end:
+        if is_workday(d):
+            days.append(d)
+        d += timedelta(1)
+    return days
+
+
+@dataclass
+class Audit:
+    """État de l'audit, calculé à partir des réglages."""
+
+    settings: dict
+    today: date
+    now: datetime
 
     @classmethod
-    def initialize(
-        cls, path: Path | None = None, admin_password: str | None = None, org_name: str | None = None
-    ) -> tuple[ServerConfig, dict]:
-        path = path or data_dir() / "server.json"
-        if path.exists():
-            raise FileExistsError(path)
-        password = admin_password or secrets.token_urlsafe(12)
-        policy = dict(DEFAULT_POLICY)
-        if org_name:
-            policy["org_name"] = org_name
-        data = {
-            "host": "0.0.0.0",
-            "port": 8765,
-            "timezone": "Europe/Paris",
-            "ssl_certfile": "",
-            "ssl_keyfile": "",
-            "retention_days": 120,
-            "min_group_size": 3,
-            "enroll_token": secrets.token_urlsafe(32),
-            "admin_user": "admin",
-            "admin_password_hash": hash_password(password),
-            "pseudonym_salt": secrets.token_hex(32),
-            "policy": policy,
-        }
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        return cls(path), {"admin_user": "admin", "admin_password": password, "enroll_token": data["enroll_token"]}
-
-    def save(self) -> None:
-        with self._lock:
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(self.path)
+    def load(cls, settings: dict, now: datetime | None = None) -> Audit:
+        merged = copy.deepcopy(DEFAULTS)  # une liste par défaut ne doit jamais être partagée
+        merged.update(settings)
+        now = now or datetime.now()
+        return cls(merged, now.date(), now)
 
     def __getitem__(self, key):
-        return self.data[key]
-
-    def get(self, key, default=None):
-        return self.data.get(key, default)
+        return self.settings[key]
 
     @property
-    def policy(self) -> dict:
-        return self.data["policy"]
+    def status(self) -> str:
+        status = self.settings["status"]
+        if status == "stopped":
+            return "finished"
+        last = self.end
+        ended = last is not None and (
+            self.today > last or (self.today == last and self.now.hour >= self.settings["day_end_hour"])
+        )
+        if status == "running" and ended:
+            return "finished"
+        return status
 
-    def agent_policy(self) -> dict:
-        """Politique envoyée aux agents (inclut le sel de pseudonymisation)."""
-        out = dict(self.policy)
-        out["pseudonym_salt"] = self.data["pseudonym_salt"]
-        return out
+    @property
+    def level(self) -> str:
+        return self.settings["level"]
 
-    def update_policy(self, changes: dict) -> dict:
-        policy = self.policy
-        consent_relevant = False
-        for key, value in changes.items():
-            if key not in EDITABLE_POLICY_KEYS:
+    @property
+    def start(self) -> date | None:
+        value = self.settings.get("start")
+        return date.fromisoformat(value) if value else None
+
+    @cached_property
+    def _days(self) -> tuple[date, ...]:
+        start = self.start
+        days = audit_days(start, self.settings["duration"]) if start else []
+        stopped = self.settings.get("stopped_on")
+        return tuple(d for d in days if d <= date.fromisoformat(stopped)) if stopped else tuple(days)
+
+    @property
+    def days(self) -> list[date]:
+        """Jours ouvrés de l'audit (calculés une fois par objet : un Audit est relu à chaque requête)."""
+        return list(self._days)
+
+    @property
+    def end(self) -> date | None:
+        days = self._days
+        return days[-1] if days else None
+
+    @property
+    def erase_on(self) -> date | None:
+        end = self.end
+        return end + timedelta(int(self.settings["erase_after_days"])) if end else None
+
+    @property
+    def measured_days(self) -> list[date]:
+        """Jours de l'audit déjà commencés (aujourd'hui compris)."""
+        return [d for d in self._days if d <= self.today]
+
+    @property
+    def day_index(self) -> int:
+        """Numéro du jour en cours (1 = premier jour)."""
+        return len(self.measured_days)
+
+    def paused(self) -> bool:
+        return float(self.settings.get("paused_until") or 0) > self.now.timestamp()
+
+    def collecting(self) -> bool:
+        """Vrai si l'agent doit enregistrer maintenant."""
+        if self.status != "running" or self.paused():
+            return False
+        return self.today in self._days
+
+    def record_window(self) -> tuple[float, float] | None:
+        """Période (secondes epoch) où un événement peut être écrit ; None si l'audit n'a pas commencé.
+
+        Du lancement (ou du premier jour à 0 h) jusqu'à la fin prévue (dernier jour, heure de fin de journée) ou jusqu'à
+        l'arrêt. Sert de garde-fou dans db.record : un envoi tardif de l'agent, après « Tout effacer »,
+        après l'arrêt ou avant le début, n'écrit rien.
+        """
+        if self.settings.get("status") not in ("running", "stopped") or not self._days:
+            return None
+        lo = max(datetime.combine(self._days[0], time()).timestamp(), float(self.settings.get("started_at") or 0))
+        if self.settings.get("status") == "stopped":
+            hi = datetime.combine(self._days[-1] + timedelta(1), time()).timestamp()
+            stopped_at = float(self.settings.get("stopped_at") or 0)
+            if stopped_at:
+                hi = min(hi, stopped_at)
+        else:
+            hour = max(0, min(24, int(self.settings["day_end_hour"])))
+            hi = (datetime.combine(self._days[-1], time()) + timedelta(hours=hour)).timestamp()
+        return lo, hi
+
+    @cached_property
+    def exclusions(self) -> tuple[frozenset[str], tuple[tuple[str, re.Pattern], ...]]:
+        """(exécutables exclus, sites exclus) ; un site est un mot (ou une expression) et son motif « mot entier »."""
+        exes: set[str] = set()
+        words: list[tuple[str, re.Pattern]] = []
+        for item in self.settings.get("excluded") or []:
+            key = normalize(str(item.get("key", ""))) if isinstance(item, dict) else ""
+            if len(key) < 3:  # un mot trop court bloquerait presque tout
                 continue
-            if key == "privacy_mode" and value not in ("pseudonymized", "named"):
-                raise ValueError("privacy_mode doit valoir 'pseudonymized' ou 'named'")
-            if key == "title_mode" and value not in ("full", "redacted", "none"):
-                raise ValueError("title_mode doit valoir 'full', 'redacted' ou 'none'")
-            if policy.get(key) != value:
-                if key in (
-                    "purpose",
-                    "collect_network",
-                    "collect_clipboard_events",
-                    "collect_clicks",
-                    "excluded_apps",
-                    "audit_start",
-                    "audit_end",
-                    "org_name",
-                ):
-                    consent_relevant = True
-                policy[key] = value
-        if consent_relevant:
-            # l'information donnée aux salariés change : nouvel accord demandé
-            policy["policy_version"] = int(policy.get("policy_version", 1)) + 1
-        self.save()
-        return policy
+            if key.endswith(".exe"):
+                exes.add(key)
+            else:
+                words.append((key, re.compile(r"(?<!\w)%s(?!\w)" % re.escape(key))))
+        return frozenset(exes), tuple(words)
+
+    def is_excluded(self, app: str, title: str = "", url: str = "") -> bool:
+        """Logiciel exclu (clé .exe), ou site exclu : mot entier du titre, ou morceau de l'adresse.
+
+        « edge » n'exclut pas « Knowledge base » ; « banque » exclut aussi « labanquepostale.fr ».
+        """
+        exes, words = self.exclusions
+        if (app or "").lower() in exes:
+            return True
+        if not words:
+            return False
+        title, url = normalize(title), normalize(url)
+        return any(pattern.search(title) or (url and key in url) for key, pattern in words)
+
+
+def normalize(text: str | None) -> str:
+    """Minuscules, sans caractères invisibles, espaces simples : pour comparer titres et mots exclus."""
+    return " ".join(INVISIBLE.sub("", text or "").lower().split())
