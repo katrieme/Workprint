@@ -440,6 +440,9 @@ def test_masking_keeps_ordinary_numbers(text):
         ("2025-04-30-046-454-286.pdf", "2025-04-30-[NAS].pdf"),
         ("T1-2025-046-454-286.pdf", "T1-2025-[NAS].pdf"),
         ("T1-046-454-286.pdf", "T1-[NAS].pdf"),
+        ("TP-1-046-454-286.pdf", "TP-1-[NAS].pdf"),
+        ("RL-1-046-454-286.pdf", "RL-1-[NAS].pdf"),
+        ("Nom, prénom, NAS :\n046 454 286, Roy, Anne", "Nom, prénom, NAS :\n[NAS], Roy, Anne"),  # une question
         ("046-454-286-20250430.pdf", "[NAS]-20250430.pdf"),
         # NAS temporaire : commence par 9
         ("NAS: 912 345 675", "NAS: [NAS]"),

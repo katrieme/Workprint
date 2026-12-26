@@ -51,13 +51,13 @@ NAS_LABELLED_RE = re.compile(
     rf"(?P<numbers>{_NAS_NUMBER}(?:(?:[^\w\r\n]|_|et|and)*{_NAS_NUMBER})*)",
     re.I,
 )
-# NAS écrit 123-456-789, même après une date ou un formulaire fiscal (« 2025-123-456-789.pdf », « T1-123-456-789 »)
+# NAS écrit 123-456-789, même après une date ou un formulaire fiscal (« 2025-123-456-789.pdf », « TP-1-123-456-789 »)
 # ou avant une date. D'autres chiffres accrochés par un tiret (« 12-123-456-789 », « FR44-732-829-320 ») en font une
 # référence plus longue : laissée.
 _D = "[\\-\u2010-\u2015]"
 _NAS_DATE = rf"(?:\d\d{_D}){{0,2}}(?:19|20)\d\d(?:{_D}?\d\d){{0,2}}"
 NAS_DASHED_RE = re.compile(
-    rf"(?:(?<![0-9A-Za-zÀ-ÿ])(?:{_NAS_DATE}|(?:TP?|RL)\d{{1,4}}){_D}|(?<!\d)(?<!\d-))"
+    rf"(?:(?<![0-9A-Za-zÀ-ÿ])(?:{_NAS_DATE}|(?:TP?|RL)-?\d{{1,4}}){_D}|(?<!\d)(?<!\d-))"
     rf"(?P<number>\d{{3}}{_D}\d{{3}}{_D}\d{{3}})(?:{_D}{_NAS_DATE})?(?!-?\d)",
     re.I,
 )
@@ -242,8 +242,9 @@ def _nas(text: str) -> list[tuple[int, int]]:
 
 
 def _nas_header_above(text: str, m: re.Match) -> bool:
-    """Vrai si le libellé est un en-tête (« SIREN;Client;NAS ») et le numéro, une autre colonne de la ligne suivante."""
-    if "\n" not in m.group("gap") or re.search(r"\n\s*\n", m.group("gap")):
+    """Vrai si le libellé est un en-tête (« SIREN;Client;NAS ») et le numéro, une autre colonne de la ligne suivante.
+    Suivi de « : », le libellé est une question : le numéro y répond."""
+    if "\n" not in m.group("gap") or ":" in m.group("gap") or re.search(r"\n\s*\n", m.group("gap")):
         return False
     line = text[text.rfind("\n", 0, m.start()) + 1 : m.start("gap")]
     row = text[text.rfind("\n", 0, m.start("numbers")) + 1 :].split("\n", 1)[0]

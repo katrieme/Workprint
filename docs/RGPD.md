@@ -60,15 +60,19 @@ trois cas :
   chemin (`\\NAS\123456789`). Les numéros qui suivent sur la même ligne, séparés par de la ponctuation
   ou par « et », sont masqués aussi ;
 - il est dans une colonne de tableau dont l'en-tête ne contient que ce libellé (cellules séparées par
-  une tabulation, `;`, `,` ou `|`), jusqu'à la première ligne vide. Si le libellé est seul sur sa ligne,
-  les numéros placés dessous sont masqués jusqu'à un nombre de moins de 8 chiffres ;
-- il est écrit avec des tirets (`123-456-789`), même à côté d'une date dans un nom de fichier.
+  une tabulation, `;`, `,` ou `|`), jusqu'à la première ligne vide (une ligne qui ne contient que des
+  séparateurs ne compte pas). Si le libellé est seul sur sa ligne, les numéros placés dessous sont
+  masqués jusqu'à un nombre de moins de 8 chiffres ;
+- il est écrit avec des tirets (`123-456-789`), même après une année, une date (`2025-04-30`) ou un
+  formulaire fiscal (`T1`, `TP-1`, `RL-1`) dans un nom de fichier.
 
 Dans tous les autres cas, un NAS reste **lisible** : par exemple écrit sans libellé ni tirets, séparé
-de son libellé par d'autres mots (« NAS du conjoint : 123 456 789 »), ou pris dans une référence plus
-longue (`123-456-789-01`, `F2025-123-456-789`). Rien ne le distingue alors d'une référence ou d'un
-numéro SIREN, qui a la même longueur et la même clé de contrôle. À l'inverse, un SIREN écrit comme un
-NAS est masqué.
+de son libellé par d'autres mots (« NAS du conjoint : 123 456 789 »), dans une balise (`<nas>`) ou après
+une flèche, dont les chiffres ne vont pas par trois (« NAS : 1 2 3 4 5 6 7 8 9 »), pris dans une
+référence plus longue (`123-456-789-01`, `F2025-123-456-789`), ou placé au début de la ligne qui suit
+« Nom, NAS » : cette ligne est lue comme celle d'un tableau. Dans la plupart de ces cas,
+rien ne le distingue d'une référence ou d'un numéro SIREN, qui a la même longueur et la même clé de
+contrôle. À l'inverse, un SIREN écrit comme un NAS est masqué.
 
 Le masquage se fait au moment d'écrire. Un NAS noté par la version 2.0.0, qui ne le masquait pas, reste
 donc lisible jusqu'à l'effacement des relevés.
