@@ -9,6 +9,10 @@
 - Passage type : la frappe apparaît à sa place (coller dans Claude, taper le prompt, puis recopier la
   réponse), et non toujours à la fin.
 - « Tapé à la main » ne montre plus un outil à « 0 min ».
+- Masquage : numéro d'assurance sociale canadien (NAS), après son libellé, dans une colonne « NAS » ou « SIN »,
+  ou écrit avec des tirets. Un SIREN, qui a la même forme, reste intact s'il n'est pas écrit comme un NAS.
+  Les relevés déjà notés ne sont pas masqués après coup.
+- Masquage : un numéro est aussi reconnu dans une adresse de page où les espaces sont codés (`%20`).
 
 ## 2.0.0 (2026-12-20)
 

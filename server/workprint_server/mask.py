@@ -1,4 +1,5 @@
-"""Masquage des données sensibles : un IBAN devient [IBAN], une carte [CARTE], un n° de sécu [N° SÉCU].
+"""Masquage des données sensibles : un IBAN devient [IBAN], une carte [CARTE], un n° de sécu [N° SÉCU],
+un NAS canadien [NAS].
 
 Appliqué au moment d’écrire dans la base (db.record), avant tout stockage, et avant de couper un
 texte trop long. On ne masque que ce qui se vérifie :
@@ -11,6 +12,9 @@ texte trop long. On ne masque que ce qui se vérifie :
   préférant le numéro le plus long : un téléphone, un code postal ou un SIRET voisins restent intacts.
   La date d’expiration et le cryptogramme qui suivent une carte sont masqués avec elle.
 - NIR : 13 chiffres plausibles (sexe, mois, département), suivis ou non de la clé (97 − n mod 97).
+- NAS (numéro d’assurance sociale, Canada) : 9 chiffres, clé de Luhn. Un SIREN a la même forme et la même
+  clé : le NAS n’est donc masqué qu’après son libellé (« NAS », « SIN »…), dans une colonne de tableau
+  qui porte ce libellé, ou écrit avec des tirets.
 
 Les chiffres peuvent être séparés par des espaces (y compris insécables), des points ou des tirets.
 """
@@ -34,6 +38,37 @@ NIR_RE = re.compile(
     rf"(?:(?P<sep>{_S})(?P<key>\d\d))?(?![0-9])",
     re.I,
 )
+# NAS après son libellé, quelle que soit la ponctuation entre les deux (« NAS : 123 456 789 », « SIN;123456789 »),
+# sauf « / », « \ » et « > » : un serveur de fichiers s'appelle souvent NAS (« \\NAS\732829320 »).
+_NAS_WORD = r"(?:n\.?a\.?s|s\.?i\.?n|assurance[\W_]+sociale|social[\W_]+insurance)(?![A-Za-zÀ-ÿ])"
+_NAS_NO = r"(?:n[°ºo]|num[ée]ro|number)"
+_NAS_GAP = r"(?:[^\w\\/>]|_)*"
+_NAS_S = "[\t_\u2010-\u2015%s]{0,3}" % INNER
+_NAS_NUMBER = rf"(?<!\d)(?!192\.168\.)\d{{3}}{_NAS_S}\d{{3}}{_NAS_S}\d{{3}}(?!\d)"  # pas l'adresse IP d'un serveur
+NAS_NUMBER_RE = re.compile(_NAS_NUMBER)
+NAS_LABELLED_RE = re.compile(
+    rf"(?<![0-9A-Za-zÀ-ÿ]){_NAS_WORD}(?P<gap>{_NAS_GAP}(?:{_NAS_NO}{_NAS_GAP})?)"
+    rf"(?P<numbers>{_NAS_NUMBER}(?:(?:[^\w\r\n]|_|et|and)*{_NAS_NUMBER})*)",
+    re.I,
+)
+# NAS écrit 123-456-789, même après une date ou un formulaire fiscal (« 2025-123-456-789.pdf », « TP-1-123-456-789 »)
+# ou avant une date. D'autres chiffres accrochés par un tiret (« 12-123-456-789 », « FR44-732-829-320 ») en font une
+# référence plus longue : laissée.
+_D = "[\\-\u2010-\u2015]"
+_NAS_DATE = rf"(?:\d\d{_D}){{0,2}}(?:19|20)\d\d(?:{_D}?\d\d){{0,2}}"
+NAS_DASHED_RE = re.compile(
+    rf"(?:(?<![0-9A-Za-zÀ-ÿ])(?:{_NAS_DATE}|(?:TP?|RL)-?\d{{1,4}}){_D}|(?<!\d)(?<!\d-))"
+    rf"(?P<number>\d{{3}}{_D}\d{{3}}{_D}\d{{3}})(?:{_D}{_NAS_DATE})?(?!-?\d)",
+    re.I,
+)
+# NAS dans un tableau : une cellule d'en-tête qui ne contient que le libellé, et les numéros placés dessous.
+_NAS_P = rf"[^\w\t;,|]|_|{_NAS_NO}"
+NAS_HEADER_RE = re.compile(rf"(?:{_NAS_P}|de?)*{_NAS_WORD}(?:{_NAS_P}|{_NAS_WORD})*", re.I)
+NAS_TABLES = {
+    sep: re.compile(rf'(?P<cell> *"(?! *[{sep}\r\n])(?:[^"]|"")*" *|[^{sep}\r\n]*)(?P<end>[{sep}]|\r\n?|\n|\Z)')
+    for sep in "\t;,|"
+}
+SIREN_RE = re.compile(r"\bsire[nt]\b", re.I)
 # Date d'expiration (MM/AA ou MM/AAAA) et cryptogramme qui suivent une carte masquée.
 CARD_TAIL = re.compile(
     r"\[CARTE\](?:[\s;,|:/\-]{1,3}(?:exp\w*\.?\s*:?\s*)?(?:0[1-9]|1[0-2])\s?[/.\-]\s?(?:20)?\d\d(?!\d))?"
@@ -197,6 +232,54 @@ def _nir_sub(m: re.Match) -> str:
     return m.group(0)  # 15 chiffres collés sans clé valable : un autre numéro
 
 
+# -- NAS --------------------------------------------------------------------------------------------
+def _nas(text: str) -> list[tuple[int, int]]:
+    spans = [m.span("number") for m in NAS_DASHED_RE.finditer(text)] + _nas_columns(text)
+    for m in NAS_LABELLED_RE.finditer(text):
+        if not _nas_header_above(text, m):
+            spans += [n.span() for n in NAS_NUMBER_RE.finditer(text, *m.span("numbers"))]
+    return [(a, b) for a, b in spans if _luhn_ok(re.sub(r"\D", "", text[a:b]))]
+
+
+def _nas_header_above(text: str, m: re.Match) -> bool:
+    """Vrai si le libellé est un en-tête (« SIREN;Client;NAS ») et le numéro, une autre colonne de la ligne suivante.
+    Suivi de « : », le libellé est une question : le numéro y répond."""
+    if "\n" not in m.group("gap") or ":" in m.group("gap") or re.search(r"\n\s*\n", m.group("gap")):
+        return False
+    line = text[text.rfind("\n", 0, m.start()) + 1 : m.start("gap")]
+    row = text[text.rfind("\n", 0, m.start("numbers")) + 1 :].split("\n", 1)[0]
+    cut = max(line.rfind(sep) for sep in NAS_TABLES)
+    if cut < 0 or not NAS_HEADER_RE.fullmatch(line, cut + 1):
+        return False
+    sep = line[cut]
+    return m.group("gap").rsplit("\n", 1)[1].count(sep) < line.count(sep) <= row.count(sep)
+
+
+def _nas_columns(text: str) -> list[tuple[int, int]]:
+    """Numéros sous un en-tête « NAS », jusqu'à une ligne vide ou un en-tête « SIREN ».
+
+    Si le libellé est seul sur sa ligne, la colonne accepte les lignes vides et s'arrête à un nombre trop
+    court pour un NAS (« NAS », « 1 », « 450,00 € » : une facture).
+    """
+    spans: list[tuple[int, int]] = []
+    for sep, cells in NAS_TABLES.items():
+        columns: set[int] = set()
+        col, single = 0, False
+        for m in cells.finditer(text):
+            cell, last = m.group("cell"), m.group("end") != sep
+            if NAS_HEADER_RE.fullmatch(cell):
+                columns.add(col)
+                single = last and not col
+            elif last and not col and not single and not cell.strip():
+                columns.clear()
+            elif col in columns:
+                spans += [n.span() for n in NAS_NUMBER_RE.finditer(text, *m.span("cell"))]
+                if SIREN_RE.search(cell) or single and 0 < sum(ch.isdigit() for ch in cell) < 8:
+                    columns.remove(col)
+            col = 0 if last else col + 1
+    return spans
+
+
 def _replace(text: str, spans: list[tuple[int, int]], token: str) -> str:
     if not spans:
         return text
@@ -214,9 +297,9 @@ def _replace(text: str, spans: list[tuple[int, int]], token: str) -> str:
 def mask(text: str | None) -> str:
     if not text:
         return text or ""
+    text = _replace(text, _nas(text), "[NAS]")  # en premier : une carte ou un NIR voisin prendrait une partie du NAS
     text = _replace(text, _ibans(text), "[IBAN]")
     text = _replace(text, _cards(text), "[CARTE]")
     if "[CARTE]" in text:
         text = CARD_TAIL.sub("[CARTE]", text)
-    text = NIR_RE.sub(_nir_sub, text)
-    return text
+    return NIR_RE.sub(_nir_sub, text)

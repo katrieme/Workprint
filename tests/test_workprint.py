@@ -404,6 +404,202 @@ def test_masking_keeps_ordinary_numbers(text):
     assert mask(text) == text
 
 
+# NAS canadien : même format et même clé qu'un SIREN, donc reconnu à son libellé ou à ses tirets.
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("NAS 046 454 286", "NAS [NAS]"),
+        ("NAS : 046454286 reçu", "NAS : [NAS] reçu"),
+        ("nas n° 046.454.286", "nas n° [NAS]"),
+        ("N.A.S. 046 454 286", "N.A.S. [NAS]"),
+        ("SIN# 046-454-286", "SIN# [NAS]"),
+        ("Numéro d'assurance sociale : 046 454 286", "Numéro d'assurance sociale : [NAS]"),
+        ("Numéro d’assurance sociale\u00a0: 046\u00a0454\u00a0286", "Numéro d’assurance sociale\u00a0: [NAS]"),
+        ("Social insurance number: 046 454 286", "Social insurance number: [NAS]"),
+        ("Tremblay\tNAS\t046 454 286\tH2X 1Y4", "Tremblay\tNAS\t[NAS]\tH2X 1Y4"),
+        ("NAS 046 454 286 1980-01-01", "NAS [NAS] 1980-01-01"),
+        ("T1 2025 Tremblay 046-454-286", "T1 2025 Tremblay [NAS]"),
+        ("Tremblay-046-454-286.pdf", "Tremblay-[NAS].pdf"),
+        # tout séparateur après le libellé
+        ("NAS;046454286", "NAS;[NAS]"),
+        ("NAS,046454286", "NAS,[NAS]"),
+        ("NAS|046 454 286", "NAS|[NAS]"),
+        ("NAS (046 454 286)", "NAS ([NAS])"),
+        ("NAS - 046 454 286", "NAS - [NAS]"),
+        ("NAS_046454286", "NAS_[NAS]"),
+        ("NAS.046.454.286.2025.pdf", "NAS.[NAS].2025.pdf"),
+        ("T1_NAS_046_454_286.pdf", "T1_NAS_[NAS].pdf"),
+        ('{"nas": "046454286"}', '{"nas": "[NAS]"}'),
+        ("SIN number: 046 454 286", "SIN number: [NAS]"),
+        ('Votre "NAS" ?\n046 454 286', 'Votre "NAS" ?\n[NAS]'),
+        # nom de fichier : une date ou une lettre à côté du numéro
+        ("2025-046-454-286.pdf", "2025-[NAS].pdf"),
+        ("046-454-286-2025", "[NAS]-2025"),
+        ("046-454-286a.pdf", "[NAS]a.pdf"),
+        ("Tremblay046-454-286.pdf", "Tremblay[NAS].pdf"),
+        ("2025-04-30-046-454-286.pdf", "2025-04-30-[NAS].pdf"),
+        ("T1-2025-046-454-286.pdf", "T1-2025-[NAS].pdf"),
+        ("T1-046-454-286.pdf", "T1-[NAS].pdf"),
+        ("TP-1-046-454-286.pdf", "TP-1-[NAS].pdf"),
+        ("RL-1-046-454-286.pdf", "RL-1-[NAS].pdf"),
+        ("Nom, prénom, NAS :\n046 454 286, Roy, Anne", "Nom, prénom, NAS :\n[NAS], Roy, Anne"),  # une question
+        ("046-454-286-20250430.pdf", "[NAS]-20250430.pdf"),
+        # NAS temporaire : commence par 9
+        ("NAS: 912 345 675", "NAS: [NAS]"),
+        ("2025-900-123-456.pdf", "2025-[NAS].pdf"),
+        # point, puis un jour ou un numéro de copie : ce n'est pas une adresse IP
+        ("NAS.046.454.286.30.04.2025.pdf", "NAS.[NAS].30.04.2025.pdf"),
+        ("NAS: 046.454.286.12 Tremblay", "NAS: [NAS].12 Tremblay"),
+        ("NAS 130.192.206.25.pdf", "NAS [NAS].25.pdf"),
+        # tirets typographiques (Word)
+        ("Tremblay 046\u2011454\u2011286", "Tremblay [NAS]"),
+        ("2025\u2013046\u2013454\u2013286.pdf", "2025\u2013[NAS].pdf"),
+        ("Tremblay 046\u2014454\u2014286", "Tremblay [NAS]"),
+        ("NAS 046\u2011454 286", "NAS [NAS]"),
+        ("RL1-046-454-286.pdf", "RL1-[NAS].pdf"),
+        # formulaire : pointillés, soulignés, colonnes alignées
+        ("NAS" + "." * 40 + " 046 454 286", "NAS" + "." * 40 + " [NAS]"),
+        ("NAS : " + "_" * 40 + "046 454 286", "NAS : " + "_" * 40 + "[NAS]"),
+        ("NAS" + " " * 300 + "046 454 286", "NAS" + " " * 300 + "[NAS]"),
+        # plusieurs numéros après un seul libellé
+        ("NAS\t046 454 286\t130 692 544", "NAS\t[NAS]\t[NAS]"),
+        ("NAS : 046 454 286 / 130 692 544", "NAS : [NAS] / [NAS]"),
+        ("NAS : 046 454 286 et 130 692 544", "NAS : [NAS] et [NAS]"),
+        # une carte ou un téléphone à côté ne prend pas une partie du NAS
+        ("NAS: 046 454 286 6135550123", "NAS: [NAS] 6135550123"),
+        ("4111 1111 1111 1111 046-454-286", "[CARTE] [NAS]"),
+    ],
+)
+def test_masking_canadian_sin(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "Nom\tNAS\tVille\r\nTremblay\t046 454 286\tLaval\r\nRoy\tà venir\t\r\nCôté\t912345675\tGatineau\r\n",
+            "Nom\tNAS\tVille\r\nTremblay\t[NAS]\tLaval\r\nRoy\tà venir\t\r\nCôté\t[NAS]\tGatineau\r\n",
+        ),
+        ("Nom;SIN\nTremblay;046454286\nRoy;130692544", "Nom;SIN\nTremblay;[NAS]\nRoy;[NAS]"),
+        (
+            'Nom,"NAS",Ville\n"Tremblay, Jean","046454286",Laval\n"Roy, Anne",130 692 544,Gatineau',
+            'Nom,"NAS",Ville\n"Tremblay, Jean","[NAS]",Laval\n"Roy, Anne",[NAS],Gatineau',
+        ),
+        ("| Nom | NAS |\n|---|---|\n| Roy | 130 692 544 |", "| Nom | NAS |\n|---|---|\n| Roy | [NAS] |"),
+        ("NAS\r\n046454286\r\n130692544", "NAS\r\n[NAS]\r\n[NAS]"),
+        (
+            "Clients 2025\nNuméro d’assurance sociale (NAS)\tNom\n046454286\tTremblay\n130692544\tRoy",
+            "Clients 2025\nNuméro d’assurance sociale (NAS)\tNom\n[NAS]\tTremblay\n[NAS]\tRoy",
+        ),
+        # seule la colonne du NAS est touchée : le SIREN d'à côté reste lisible
+        (
+            "SIREN;Nom;NAS\n732829320;Dupont;046454286\n732 829 320;Roy;130692544",
+            "SIREN;Nom;NAS\n732829320;Dupont;[NAS]\n732 829 320;Roy;[NAS]",
+        ),
+        (
+            "SIREN;Client;Numéro d'assurance sociale\n732829320;Dupont;046454286",
+            "SIREN;Client;Numéro d'assurance sociale\n732829320;Dupont;[NAS]",
+        ),
+        ("N°;NAS\n100000009;046454286", "N°;NAS\n100000009;[NAS]"),
+        ("| # | NAS |\n|---|---|\n| 732829320 | 046 454 286 |", "| # | NAS |\n|---|---|\n| 732829320 | [NAS] |"),
+        # un téléphone ou une carte dans la colonne voisine
+        (
+            "Nom\tNAS\tTéléphone\nTremblay\t046 454 286\t5145550100\nRoy\t046-454-286\t4035550123",
+            "Nom\tNAS\tTéléphone\nTremblay\t[NAS]\t5145550100\nRoy\t[NAS]\t4035550123",
+        ),
+        ("Carte\tNAS\n4111 1111 1111 1111\t046 454 286", "Carte\tNAS\n[CARTE]\t[NAS]"),
+        # tous les numéros de la cellule
+        ("Nom;NAS\nRoy;046 454 286 et 130 692 544", "Nom;NAS\nRoy;[NAS] et [NAS]"),
+        ("Nom\tNAS\nRoy\ttemp. 912345675", "Nom\tNAS\nRoy\ttemp. [NAS]"),
+        # guillemet seul (« idem ») : ce n'est pas une cellule entre guillemets
+        (
+            'Nom\tVille\tNAS\r\nCôté\t"\t130692544\r\nDubé\t"\t912345675\r\n',
+            'Nom\tVille\tNAS\r\nCôté\t"\t[NAS]\r\nDubé\t"\t[NAS]\r\n',
+        ),
+        (
+            '| Nom | Ville | NAS |\n| Côté | " | 130692544 |\n| Dubé | " | 912345675 |',
+            '| Nom | Ville | NAS |\n| Côté | " | [NAS] |\n| Dubé | " | [NAS] |',
+        ),
+        # espace avant le guillemet : la virgule du nom ne décale pas la colonne
+        ('N°, Nom, NAS\n1, "Tremblay, Jean", 046454286', 'N°, Nom, NAS\n1, "Tremblay, Jean", [NAS]'),
+        # libellé en fin de ligne, numéro seul sur la ligne suivante
+        ("Nom\tPrénom\tNAS\r\n046 454 286\r\n", "Nom\tPrénom\tNAS\r\n[NAS]\r\n"),
+        ("Tremblay, son NAS :\n046 454 286, reçu", "Tremblay, son NAS :\n[NAS], reçu"),
+        ("Tremblay\tNAS\n\t\t046 454 286", "Tremblay\tNAS\n\t\t[NAS]"),
+        ("Nom, prénom, NAS :\n046 454 286, reçu", "Nom, prénom, NAS :\n[NAS], reçu"),
+        ("Tremblay\tNAS\n\n046 454 286\tLaval", "Tremblay\tNAS\n\n[NAS]\tLaval"),
+        # une seule colonne, avec des cases vides ou sans numéro
+        ("NAS\r\n046454286\r\n\r\nà venir\r\n130692544", "NAS\r\n[NAS]\r\n\r\nà venir\r\n[NAS]"),
+        # la colonne s'arrête avec le tableau
+        ("Nom;NAS\nRoy;046454286\n\nNom;N°\nDupont;732829320", "Nom;NAS\nRoy;[NAS]\n\nNom;N°\nDupont;732829320"),
+        ("Nom;NAS\nRoy;046454286\nNom;SIREN\nDupont;732829320", "Nom;NAS\nRoy;[NAS]\nNom;SIREN\nDupont;732829320"),
+    ],
+)
+def test_masking_canadian_sin_in_a_table_column(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "SIREN 732 829 320",
+        "732 829 320 / 732829320",  # un SIREN sans libellé ne se distingue pas d'un NAS : laissé
+        "NAS 046 454 287",  # clé fausse
+        "046-454-287",
+        "Cousin 732 829 320",
+        "sinon 732 829 320",
+        "NAS Synology 732 829 320",  # serveur de fichiers
+        "NAS Synology ; 732829320",
+        "NAS (192.168.110.20)",  # adresse IP
+        "SIREN\tClient\tNAS\n732829320\tDupont\tDS920",
+        "| SIREN | NAS |\n|---|---|\n| 732829320 | DS920 |",
+        "Le NAS, puis le SIREN\n732829320",
+        "NAS;250;180;122",
+        "NAS / tél. 514 555 0100",
+        "NAS : 514-555-0100",
+        "514-555-0100, 1-514-555-0100",
+        "Réf. 12-046-454-286",
+        "046-454-286-01",
+        "2025-046-454-287.pdf",
+        "FA-2025-0412-046",
+        "SIREN, Client, NAS\n732829320, Dupont, DS920",
+        '"SIREN","NAS"\n"732829320","DS920"',
+        # dossiers d'un serveur de fichiers nommé NAS
+        "\\\\NAS\\732829320\\bilan.pdf",
+        "\\\\srv-nas\\732829320",
+        "http://nas/732829320",
+        "Clients > NAS > 732829320",
+        # n° de TVA et références écrits avec des tirets
+        "N° TVA : FR44-732-829-320",
+        "Facture F2025-123-456-782",
+        "PO4501-123-456-782",
+        # NAS est ici un article, pas un en-tête
+        "Désignation\tQté\nNAS\t1\nÉcran\t2\n\nSIREN\tClient\n732 829 320\tDupont",
+        "Désignation\nQté\nPrix\nNAS\n1\n450,00 €\nTotal TTC\n540,00 €\n732 829 320 00074\nRCS Paris",
+    ],
+)
+def test_masking_canadian_sin_keeps_other_numbers(text):
+    assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("T1%20046-454-286.pdf", "T1 [NAS].pdf"),
+        ("NAS%20046454286.pdf", "NAS [NAS].pdf"),
+        ("NAS%3A%20046%20454%20286.pdf?NAS=046454286", "NAS: [NAS].pdf"),
+        ("RIB%20FR76%203000%206000%200112%203456%207890%20189.pdf", "RIB [IBAN].pdf"),
+        ("Compte%20rendu%3F.pdf", "Compte%20rendu%3F.pdf"),  # rien à masquer : adresse laissée telle quelle
+    ],
+)
+def test_masking_reads_through_an_encoded_address(tmp_path, path, expected):
+    db = running_db(tmp_path, "complete")
+    ev = {"type": "focus", "start": T0, "end": T0 + 5, "app": "msedge.exe", "title": "PDF"}
+    db.record([{**ev, "url": "https://exemple.sharepoint.com/Documents/" + path}], "complete")
+    assert db.query("SELECT url FROM focus")[0]["url"] == "https://exemple.sharepoint.com/Documents/" + expected
+
+
 def test_masking_a_long_text_keeps_nothing_of_the_numbers():
     text = ("Dupont\t06 12 34 56 78\t%s\t%s\n" % (CARD, NIR)) * 200
     out = mask(text)

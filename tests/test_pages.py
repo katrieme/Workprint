@@ -557,6 +557,13 @@ def test_web_profile_names_tools_and_masks_the_iban(tmp_path):
     assert not any("3000 6000" in t for t in texts)
 
 
+def test_data_page_says_which_canadian_sins_are_masked(tmp_path):
+    db = _db(tmp_path, **_running(date(2026, 6, 1)))
+    text = _text(_client(db, datetime(2026, 6, 3, 16, 30)).get("/donnees").text)
+    assert "(NAS) écrits après leur libellé ou avec des tirets, remplacés par [NAS]" in text
+    assert "les autres restent lisibles" in text
+
+
 def test_freelance_profile_is_the_default_and_names_her_tools(tmp_path):
     assert DEFAULT == "freelance" and PROFILS[DEFAULT].level == "detailed"
     db = _db(tmp_path)
