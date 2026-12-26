@@ -404,6 +404,46 @@ def test_masking_keeps_ordinary_numbers(text):
     assert mask(text) == text
 
 
+# NAS canadien : même format et même clé qu'un SIREN, donc reconnu à son libellé ou à ses tirets.
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("NAS 046 454 286", "NAS [NAS]"),
+        ("NAS : 046454286 reçu", "NAS : [NAS] reçu"),
+        ("nas n° 046.454.286", "nas n° [NAS]"),
+        ("N.A.S. 046 454 286", "N.A.S. [NAS]"),
+        ("SIN# 046-454-286", "SIN# [NAS]"),
+        ("Numéro d'assurance sociale : 046 454 286", "Numéro d'assurance sociale : [NAS]"),
+        ("Numéro d’assurance sociale\u00a0: 046\u00a0454\u00a0286", "Numéro d’assurance sociale\u00a0: [NAS]"),
+        ("Social insurance number: 046 454 286", "Social insurance number: [NAS]"),
+        ("Tremblay\tNAS\t046 454 286\tH2X 1Y4", "Tremblay\tNAS\t[NAS]\tH2X 1Y4"),
+        ("NAS 046 454 286 1980-01-01", "NAS [NAS] 1980-01-01"),
+        ("T1 2025 Tremblay 046-454-286", "T1 2025 Tremblay [NAS]"),
+        ("Tremblay-046-454-286.pdf", "Tremblay-[NAS].pdf"),
+    ],
+)
+def test_masking_canadian_sin(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "SIREN 732 829 320",
+        "732 829 320 / 732829320",  # un SIREN sans libellé ne se distingue pas d'un NAS : laissé
+        "NAS 046 454 287",  # clé fausse
+        "046-454-287",
+        "Cousin 732 829 320",
+        "sinon 732 829 320",
+        "NAS Synology 732 829 320",  # serveur de fichiers
+        "Réf. 12-046-454-286",
+        "046-454-286-01",
+    ],
+)
+def test_masking_canadian_sin_keeps_other_numbers(text):
+    assert mask(text) == text
+
+
 def test_masking_a_long_text_keeps_nothing_of_the_numbers():
     text = ("Dupont\t06 12 34 56 78\t%s\t%s\n" % (CARD, NIR)) * 200
     out = mask(text)

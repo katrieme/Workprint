@@ -51,6 +51,11 @@ minuscules ou collé à un mot. Dans une ligne de tableau, chaque cellule est ex
 d'expiration et le code qui suivent une carte sont masqués avec elle. Un n° de sécurité sociale
 saisi sans sa clé est aussi masqué.
 
+Le **numéro d'assurance sociale** canadien (NAS) est remplacé par `[NAS]` quand il suit son libellé
+(« NAS », « SIN », « numéro d'assurance sociale », « social insurance number ») ou qu'il est écrit avec
+des tirets (`123-456-789`). Un NAS écrit sans libellé ni tirets n'est **pas** masqué : rien ne le
+distingue d'un numéro SIREN, qui a la même longueur et la même clé de contrôle.
+
 Limite : une **capture d'écran** (niveau Complet) montre la fenêtre telle qu'elle est ; un IBAN
 affiché n'y est pas masqué.
 

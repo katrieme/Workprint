@@ -9,6 +9,8 @@
 - Passage type : la frappe apparaît à sa place (coller dans Claude, taper le prompt, puis recopier la
   réponse), et non toujours à la fin.
 - « Tapé à la main » ne montre plus un outil à « 0 min ».
+- Masquage : numéro d'assurance sociale canadien (NAS), après son libellé ou écrit avec des tirets. Un SIREN,
+  qui a la même forme, reste intact.
 
 ## 2.0.0 (2026-12-20)
 

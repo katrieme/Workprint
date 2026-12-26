@@ -1,4 +1,5 @@
-"""Masquage des données sensibles : un IBAN devient [IBAN], une carte [CARTE], un n° de sécu [N° SÉCU].
+"""Masquage des données sensibles : un IBAN devient [IBAN], une carte [CARTE], un n° de sécu [N° SÉCU],
+un NAS canadien [NAS].
 
 Appliqué au moment d’écrire dans la base (db.record), avant tout stockage, et avant de couper un
 texte trop long. On ne masque que ce qui se vérifie :
@@ -11,6 +12,8 @@ texte trop long. On ne masque que ce qui se vérifie :
   préférant le numéro le plus long : un téléphone, un code postal ou un SIRET voisins restent intacts.
   La date d’expiration et le cryptogramme qui suivent une carte sont masqués avec elle.
 - NIR : 13 chiffres plausibles (sexe, mois, département), suivis ou non de la clé (97 − n mod 97).
+- NAS (numéro d’assurance sociale, Canada) : 9 chiffres, clé de Luhn. Un SIREN a la même forme et la même
+  clé : le NAS n’est donc masqué qu’après son libellé (« NAS », « SIN »…) ou écrit avec des tirets.
 
 Les chiffres peuvent être séparés par des espaces (y compris insécables), des points ou des tirets.
 """
@@ -34,6 +37,14 @@ NIR_RE = re.compile(
     rf"(?:(?P<sep>{_S})(?P<key>\d\d))?(?![0-9])",
     re.I,
 )
+# NAS après son libellé (« NAS : 123 456 789 », « SIN# 123456789 »), ou écrit 123-456-789.
+NAS_LABELLED_RE = re.compile(
+    r"(?<![0-9A-Za-zÀ-ÿ])(?:n\.?a\.?s\.?|s\.?i\.?n\.?|assurance\s+sociale|social\s+insurance(?:\s+number)?)(?![A-Za-zÀ-ÿ])"
+    r"\)?\s{0,3}(?:(?:n[°ºo]\.?|#)\s{0,3})?(?:[:=]\s{0,3})?"
+    rf"(?P<number>\d{{3}}{_S}\d{{3}}{_S}\d{{3}})(?!\d)",
+    re.I,
+)
+NAS_DASHED_RE = re.compile(r"(?<![0-9A-Za-z])(?<![0-9]-)(?P<number>\d{3}-\d{3}-\d{3})(?![0-9A-Za-z]|-[0-9])")
 # Date d'expiration (MM/AA ou MM/AAAA) et cryptogramme qui suivent une carte masquée.
 CARD_TAIL = re.compile(
     r"\[CARTE\](?:[\s;,|:/\-]{1,3}(?:exp\w*\.?\s*:?\s*)?(?:0[1-9]|1[0-2])\s?[/.\-]\s?(?:20)?\d\d(?!\d))?"
@@ -197,6 +208,16 @@ def _nir_sub(m: re.Match) -> str:
     return m.group(0)  # 15 chiffres collés sans clé valable : un autre numéro
 
 
+# -- NAS --------------------------------------------------------------------------------------------
+def _nas(text: str) -> list[tuple[int, int]]:
+    return [
+        m.span("number")
+        for pattern in (NAS_LABELLED_RE, NAS_DASHED_RE)
+        for m in pattern.finditer(text)
+        if _luhn_ok(re.sub(r"\D", "", m.group("number")))
+    ]
+
+
 def _replace(text: str, spans: list[tuple[int, int]], token: str) -> str:
     if not spans:
         return text
@@ -219,4 +240,4 @@ def mask(text: str | None) -> str:
     if "[CARTE]" in text:
         text = CARD_TAIL.sub("[CARTE]", text)
     text = NIR_RE.sub(_nir_sub, text)
-    return text
+    return _replace(text, _nas(text), "[NAS]")
