@@ -49,21 +49,29 @@ valide sont masqués, pour ne pas toucher aux numéros de facture ou de commande
 être séparés par des espaces, des points, des tirets ou des tabulations, et l'IBAN écrit en
 minuscules ou collé à un mot. Dans une ligne de tableau, chaque cellule est examinée à part. La date
 d'expiration et le code qui suivent une carte sont masqués avec elle. Un n° de sécurité sociale
-saisi sans sa clé est aussi masqué.
+saisi sans sa clé est aussi masqué. Dans une adresse de page, les espaces codés (`%20`) sont décodés
+avant la recherche.
 
 Le **numéro d'assurance sociale** canadien (NAS), temporaire ou non, est remplacé par `[NAS]` dans
 trois cas :
 
 - il suit son libellé (« NAS », « SIN », « numéro d'assurance sociale », « social insurance number »),
-  quelle que soit la ponctuation entre les deux ;
+  quelle que soit la ponctuation entre les deux, sauf `/`, `\` et `>`, qui séparent les dossiers d'un
+  chemin (`\\NAS\123456789`). Les numéros qui suivent sur la même ligne, séparés par de la ponctuation
+  ou par « et », sont masqués aussi ;
 - il est dans une colonne de tableau dont l'en-tête ne contient que ce libellé (cellules séparées par
-  une tabulation, `;`, `,` ou `|`) ;
+  une tabulation, `;`, `,` ou `|`), jusqu'à la première ligne vide. Si le libellé est seul sur sa ligne,
+  les numéros placés dessous sont masqués jusqu'à un nombre de moins de 8 chiffres ;
 - il est écrit avec des tirets (`123-456-789`), même à côté d'une date dans un nom de fichier.
 
 Dans tous les autres cas, un NAS reste **lisible** : par exemple écrit sans libellé ni tirets, séparé
-de son libellé par d'autres mots (« NAS du conjoint : 123 456 789 »), ou prolongé par d'autres
-chiffres (`123-456-789-01`). Rien ne le distingue alors d'une référence ou d'un numéro SIREN, qui a la
-même longueur et la même clé de contrôle. À l'inverse, un SIREN écrit comme un NAS est masqué.
+de son libellé par d'autres mots (« NAS du conjoint : 123 456 789 »), ou pris dans une référence plus
+longue (`123-456-789-01`, `F2025-123-456-789`). Rien ne le distingue alors d'une référence ou d'un
+numéro SIREN, qui a la même longueur et la même clé de contrôle. À l'inverse, un SIREN écrit comme un
+NAS est masqué.
+
+Le masquage se fait au moment d'écrire. Un NAS noté par la version 2.0.0, qui ne le masquait pas, reste
+donc lisible jusqu'à l'effacement des relevés.
 
 Limite : une **capture d'écran** (niveau Complet) montre la fenêtre telle qu'elle est ; un IBAN
 affiché n'y est pas masqué.

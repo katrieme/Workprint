@@ -17,6 +17,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 from .config import LEVELS_ORDER, Audit, normalize
 from .mask import mask
@@ -88,8 +89,9 @@ def _m(value, size: int) -> str:
 
 def _url(value) -> str:
     """Adresse sans paramètres ni ancre : les jetons (liens de connexion, réinitialisation) n'y sont pas gardés."""
-    url = str(value or "").split("#", 1)[0].split("?", 1)[0]
-    return _m(url, 500)
+    url = str(value or "")[:20000].split("#", 1)[0].split("?", 1)[0]
+    clear = unquote(url)  # « NAS%20123456789 » : le numéro n'est reconnu qu'une fois l'adresse décodée
+    return _m(clear if mask(clear) != clear else url, 500)
 
 
 def _like(key: str) -> str:

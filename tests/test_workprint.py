@@ -444,6 +444,27 @@ def test_masking_keeps_ordinary_numbers(text):
         # NAS temporaire : commence par 9
         ("NAS: 912 345 675", "NAS: [NAS]"),
         ("2025-900-123-456.pdf", "2025-[NAS].pdf"),
+        # point, puis un jour ou un numéro de copie : ce n'est pas une adresse IP
+        ("NAS.046.454.286.30.04.2025.pdf", "NAS.[NAS].30.04.2025.pdf"),
+        ("NAS: 046.454.286.12 Tremblay", "NAS: [NAS].12 Tremblay"),
+        ("NAS 130.192.206.25.pdf", "NAS [NAS].25.pdf"),
+        # tirets typographiques (Word)
+        ("Tremblay 046\u2011454\u2011286", "Tremblay [NAS]"),
+        ("2025\u2013046\u2013454\u2013286.pdf", "2025\u2013[NAS].pdf"),
+        ("Tremblay 046\u2014454\u2014286", "Tremblay [NAS]"),
+        ("NAS 046\u2011454 286", "NAS [NAS]"),
+        ("RL1-046-454-286.pdf", "RL1-[NAS].pdf"),
+        # formulaire : pointillés, soulignés, colonnes alignées
+        ("NAS" + "." * 40 + " 046 454 286", "NAS" + "." * 40 + " [NAS]"),
+        ("NAS : " + "_" * 40 + "046 454 286", "NAS : " + "_" * 40 + "[NAS]"),
+        ("NAS" + " " * 300 + "046 454 286", "NAS" + " " * 300 + "[NAS]"),
+        # plusieurs numéros après un seul libellé
+        ("NAS\t046 454 286\t130 692 544", "NAS\t[NAS]\t[NAS]"),
+        ("NAS : 046 454 286 / 130 692 544", "NAS : [NAS] / [NAS]"),
+        ("NAS : 046 454 286 et 130 692 544", "NAS : [NAS] et [NAS]"),
+        # une carte ou un téléphone à côté ne prend pas une partie du NAS
+        ("NAS: 046 454 286 6135550123", "NAS: [NAS] 6135550123"),
+        ("4111 1111 1111 1111 046-454-286", "[CARTE] [NAS]"),
     ],
 )
 def test_masking_canadian_sin(text, expected):
@@ -473,6 +494,43 @@ def test_masking_canadian_sin(text, expected):
             "SIREN;Nom;NAS\n732829320;Dupont;046454286\n732 829 320;Roy;130692544",
             "SIREN;Nom;NAS\n732829320;Dupont;[NAS]\n732 829 320;Roy;[NAS]",
         ),
+        (
+            "SIREN;Client;Numéro d'assurance sociale\n732829320;Dupont;046454286",
+            "SIREN;Client;Numéro d'assurance sociale\n732829320;Dupont;[NAS]",
+        ),
+        ("N°;NAS\n100000009;046454286", "N°;NAS\n100000009;[NAS]"),
+        ("| # | NAS |\n|---|---|\n| 732829320 | 046 454 286 |", "| # | NAS |\n|---|---|\n| 732829320 | [NAS] |"),
+        # un téléphone ou une carte dans la colonne voisine
+        (
+            "Nom\tNAS\tTéléphone\nTremblay\t046 454 286\t5145550100\nRoy\t046-454-286\t4035550123",
+            "Nom\tNAS\tTéléphone\nTremblay\t[NAS]\t5145550100\nRoy\t[NAS]\t4035550123",
+        ),
+        ("Carte\tNAS\n4111 1111 1111 1111\t046 454 286", "Carte\tNAS\n[CARTE]\t[NAS]"),
+        # tous les numéros de la cellule
+        ("Nom;NAS\nRoy;046 454 286 et 130 692 544", "Nom;NAS\nRoy;[NAS] et [NAS]"),
+        ("Nom\tNAS\nRoy\ttemp. 912345675", "Nom\tNAS\nRoy\ttemp. [NAS]"),
+        # guillemet seul (« idem ») : ce n'est pas une cellule entre guillemets
+        (
+            'Nom\tVille\tNAS\r\nCôté\t"\t130692544\r\nDubé\t"\t912345675\r\n',
+            'Nom\tVille\tNAS\r\nCôté\t"\t[NAS]\r\nDubé\t"\t[NAS]\r\n',
+        ),
+        (
+            '| Nom | Ville | NAS |\n| Côté | " | 130692544 |\n| Dubé | " | 912345675 |',
+            '| Nom | Ville | NAS |\n| Côté | " | [NAS] |\n| Dubé | " | [NAS] |',
+        ),
+        # espace avant le guillemet : la virgule du nom ne décale pas la colonne
+        ('N°, Nom, NAS\n1, "Tremblay, Jean", 046454286', 'N°, Nom, NAS\n1, "Tremblay, Jean", [NAS]'),
+        # libellé en fin de ligne, numéro seul sur la ligne suivante
+        ("Nom\tPrénom\tNAS\r\n046 454 286\r\n", "Nom\tPrénom\tNAS\r\n[NAS]\r\n"),
+        ("Tremblay, son NAS :\n046 454 286, reçu", "Tremblay, son NAS :\n[NAS], reçu"),
+        ("Tremblay\tNAS\n\t\t046 454 286", "Tremblay\tNAS\n\t\t[NAS]"),
+        ("Nom, prénom, NAS :\n046 454 286, reçu", "Nom, prénom, NAS :\n[NAS], reçu"),
+        ("Tremblay\tNAS\n\n046 454 286\tLaval", "Tremblay\tNAS\n\n[NAS]\tLaval"),
+        # une seule colonne, avec des cases vides ou sans numéro
+        ("NAS\r\n046454286\r\n\r\nà venir\r\n130692544", "NAS\r\n[NAS]\r\n\r\nà venir\r\n[NAS]"),
+        # la colonne s'arrête avec le tableau
+        ("Nom;NAS\nRoy;046454286\n\nNom;N°\nDupont;732829320", "Nom;NAS\nRoy;[NAS]\n\nNom;N°\nDupont;732829320"),
+        ("Nom;NAS\nRoy;046454286\nNom;SIREN\nDupont;732829320", "Nom;NAS\nRoy;[NAS]\nNom;SIREN\nDupont;732829320"),
     ],
 )
 def test_masking_canadian_sin_in_a_table_column(text, expected):
@@ -502,10 +560,41 @@ def test_masking_canadian_sin_in_a_table_column(text, expected):
         "046-454-286-01",
         "2025-046-454-287.pdf",
         "FA-2025-0412-046",
+        "SIREN, Client, NAS\n732829320, Dupont, DS920",
+        '"SIREN","NAS"\n"732829320","DS920"',
+        # dossiers d'un serveur de fichiers nommé NAS
+        "\\\\NAS\\732829320\\bilan.pdf",
+        "\\\\srv-nas\\732829320",
+        "http://nas/732829320",
+        "Clients > NAS > 732829320",
+        # n° de TVA et références écrits avec des tirets
+        "N° TVA : FR44-732-829-320",
+        "Facture F2025-123-456-782",
+        "PO4501-123-456-782",
+        # NAS est ici un article, pas un en-tête
+        "Désignation\tQté\nNAS\t1\nÉcran\t2\n\nSIREN\tClient\n732 829 320\tDupont",
+        "Désignation\nQté\nPrix\nNAS\n1\n450,00 €\nTotal TTC\n540,00 €\n732 829 320 00074\nRCS Paris",
     ],
 )
 def test_masking_canadian_sin_keeps_other_numbers(text):
     assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("T1%20046-454-286.pdf", "T1 [NAS].pdf"),
+        ("NAS%20046454286.pdf", "NAS [NAS].pdf"),
+        ("NAS%3A%20046%20454%20286.pdf?NAS=046454286", "NAS: [NAS].pdf"),
+        ("RIB%20FR76%203000%206000%200112%203456%207890%20189.pdf", "RIB [IBAN].pdf"),
+        ("Compte%20rendu%3F.pdf", "Compte%20rendu%3F.pdf"),  # rien à masquer : adresse laissée telle quelle
+    ],
+)
+def test_masking_reads_through_an_encoded_address(tmp_path, path, expected):
+    db = running_db(tmp_path, "complete")
+    ev = {"type": "focus", "start": T0, "end": T0 + 5, "app": "msedge.exe", "title": "PDF"}
+    db.record([{**ev, "url": "https://exemple.sharepoint.com/Documents/" + path}], "complete")
+    assert db.query("SELECT url FROM focus")[0]["url"] == "https://exemple.sharepoint.com/Documents/" + expected
 
 
 def test_masking_a_long_text_keeps_nothing_of_the_numbers():
