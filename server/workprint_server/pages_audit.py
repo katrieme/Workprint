@@ -596,7 +596,7 @@ def data_page(ctx: Ctx, thumbs: list[str]) -> str:
         "Les IBAN, remplacés par [IBAN]",
         "Les numéros de carte, remplacés par [CARTE]",
         "Les n° de sécurité sociale, remplacés par [N° SÉCU]",
-        "Les n° d’assurance sociale canadiens (NAS), remplacés par [NAS]",
+        "Les n° d’assurance sociale canadiens (NAS) écrits après leur libellé ou avec des tirets, remplacés par [NAS] (les autres restent lisibles)",
     ]
     nv = (
         '<section class="zq-sc"><div class="zq-sh"><h2>Jamais enregistré</h2></div><ul class="zq-nv">%s</ul></section>'

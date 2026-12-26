@@ -13,7 +13,8 @@ texte trop long. On ne masque que ce qui se vérifie :
   La date d’expiration et le cryptogramme qui suivent une carte sont masqués avec elle.
 - NIR : 13 chiffres plausibles (sexe, mois, département), suivis ou non de la clé (97 − n mod 97).
 - NAS (numéro d’assurance sociale, Canada) : 9 chiffres, clé de Luhn. Un SIREN a la même forme et la même
-  clé : le NAS n’est donc masqué qu’après son libellé (« NAS », « SIN »…) ou écrit avec des tirets.
+  clé : le NAS n’est donc masqué qu’après son libellé (« NAS », « SIN »…), dans une colonne de tableau
+  qui porte ce libellé, ou écrit avec des tirets.
 
 Les chiffres peuvent être séparés par des espaces (y compris insécables), des points ou des tirets.
 """
@@ -37,14 +38,24 @@ NIR_RE = re.compile(
     rf"(?:(?P<sep>{_S})(?P<key>\d\d))?(?![0-9])",
     re.I,
 )
-# NAS après son libellé (« NAS : 123 456 789 », « SIN# 123456789 »), ou écrit 123-456-789.
+# NAS après son libellé, quelle que soit la ponctuation entre les deux (« NAS : 123 456 789 », « SIN;123456789 »).
+_NAS_WORD = r"(?:n\.?a\.?s|s\.?i\.?n|assurance[\W_]+sociale|social[\W_]+insurance)(?![A-Za-zÀ-ÿ])"
+_NAS_NO = r"(?:n[°ºo]|num[ée]ro|number)"
+_NAS_S = "[\t_\u2010-\u2015%s]{0,3}" % INNER
+_NAS_NUMBER = rf"(?!\d{{1,3}}(?:\.\d{{1,3}}){{3}}(?!\d))(?P<number>\d{{3}}{_NAS_S}\d{{3}}{_NAS_S}\d{{3}})(?!\d)"  # pas une adresse IP
 NAS_LABELLED_RE = re.compile(
-    r"(?<![0-9A-Za-zÀ-ÿ])(?:n\.?a\.?s\.?|s\.?i\.?n\.?|assurance\s+sociale|social\s+insurance(?:\s+number)?)(?![A-Za-zÀ-ÿ])"
-    r"\)?\s{0,3}(?:(?:n[°ºo]\.?|#)\s{0,3})?(?:[:=]\s{0,3})?"
-    rf"(?P<number>\d{{3}}{_S}\d{{3}}{_S}\d{{3}})(?!\d)",
-    re.I,
+    rf"(?<![0-9A-Za-zÀ-ÿ]){_NAS_WORD}(?P<gap>[\W_]{{0,20}}(?:{_NAS_NO}[\W_]{{0,20}})?){_NAS_NUMBER}", re.I
 )
-NAS_DASHED_RE = re.compile(r"(?<![0-9A-Za-z])(?<![0-9]-)(?P<number>\d{3}-\d{3}-\d{3})(?![0-9A-Za-z]|-[0-9])")
+# NAS écrit 123-456-789, même après une date ou un code (« 2025-123-456-789.pdf », « T1-123-456-789 ») ou avant une date.
+# D'autres chiffres accrochés par un tiret (« 12-123-456-789 ») en font une référence plus longue : laissée.
+_NAS_DATE = r"(?:\d\d-){0,2}(?:19|20)\d\d(?:-?\d\d){0,2}"
+NAS_DASHED_RE = re.compile(
+    rf"(?:(?<!\d){_NAS_DATE}-|[A-Za-z]\d+-|(?<!\d)(?<!\d-))(?P<number>\d{{3}}-\d{{3}}-\d{{3}})(?:-{_NAS_DATE})?(?!-?\d)"
+)
+# NAS dans un tableau : une cellule d'en-tête qui ne contient que le libellé, et les numéros placés dessous.
+NAS_HEADER_RE = re.compile(rf"(?:[\W_]|{_NAS_NO}|de?)*{_NAS_WORD}(?:[\W_]|{_NAS_NO}|{_NAS_WORD})*", re.I)
+NAS_CELL_RE = re.compile(rf"[\W_]*{_NAS_NUMBER}")
+NAS_TABLES = {sep: re.compile(rf'(?P<cell>"(?:[^"]|"")*"|[^{sep}\r\n]*)(?P<end>[{sep}\r\n]|\Z)') for sep in "\t;,|"}
 # Date d'expiration (MM/AA ou MM/AAAA) et cryptogramme qui suivent une carte masquée.
 CARD_TAIL = re.compile(
     r"\[CARTE\](?:[\s;,|:/\-]{1,3}(?:exp\w*\.?\s*:?\s*)?(?:0[1-9]|1[0-2])\s?[/.\-]\s?(?:20)?\d\d(?!\d))?"
@@ -210,12 +221,28 @@ def _nir_sub(m: re.Match) -> str:
 
 # -- NAS --------------------------------------------------------------------------------------------
 def _nas(text: str) -> list[tuple[int, int]]:
-    return [
-        m.span("number")
-        for pattern in (NAS_LABELLED_RE, NAS_DASHED_RE)
-        for m in pattern.finditer(text)
-        if _luhn_ok(re.sub(r"\D", "", m.group("number")))
-    ]
+    spans = [m.span("number") for m in NAS_DASHED_RE.finditer(text)]
+    for m in NAS_LABELLED_RE.finditer(text):
+        # Un en-tête en fin de ligne (« SIREN;Client;NAS ») ne dit rien de la première cellule de la ligne suivante.
+        before = text[max(0, m.start() - 3) : m.start()].rstrip('"')
+        if "\n" not in m.group("gap") or not before.endswith((*NAS_TABLES, "| ")):
+            spans.append(m.span("number"))
+    spans += _nas_columns(text)
+    return [(a, b) for a, b in spans if _luhn_ok(re.sub(r"\D", "", text[a:b]))]
+
+
+def _nas_columns(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for sep, cells in NAS_TABLES.items():
+        columns: set[int] = set()
+        col = 0
+        for m in cells.finditer(text):
+            if NAS_HEADER_RE.fullmatch(m.group("cell")):
+                columns.add(col)
+            elif col in columns and (number := NAS_CELL_RE.match(text, m.start("cell"), m.end("cell"))):
+                spans.append(number.span("number"))
+            col = col + 1 if m.group("end") == sep else 0
+    return spans
 
 
 def _replace(text: str, spans: list[tuple[int, int]], token: str) -> str:

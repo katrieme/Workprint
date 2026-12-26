@@ -420,9 +420,62 @@ def test_masking_keeps_ordinary_numbers(text):
         ("NAS 046 454 286 1980-01-01", "NAS [NAS] 1980-01-01"),
         ("T1 2025 Tremblay 046-454-286", "T1 2025 Tremblay [NAS]"),
         ("Tremblay-046-454-286.pdf", "Tremblay-[NAS].pdf"),
+        # tout séparateur après le libellé
+        ("NAS;046454286", "NAS;[NAS]"),
+        ("NAS,046454286", "NAS,[NAS]"),
+        ("NAS|046 454 286", "NAS|[NAS]"),
+        ("NAS (046 454 286)", "NAS ([NAS])"),
+        ("NAS - 046 454 286", "NAS - [NAS]"),
+        ("NAS_046454286", "NAS_[NAS]"),
+        ("NAS.046.454.286.2025.pdf", "NAS.[NAS].2025.pdf"),
+        ("T1_NAS_046_454_286.pdf", "T1_NAS_[NAS].pdf"),
+        ('{"nas": "046454286"}', '{"nas": "[NAS]"}'),
+        ("SIN number: 046 454 286", "SIN number: [NAS]"),
+        ('Votre "NAS" ?\n046 454 286', 'Votre "NAS" ?\n[NAS]'),
+        # nom de fichier : une date ou une lettre à côté du numéro
+        ("2025-046-454-286.pdf", "2025-[NAS].pdf"),
+        ("046-454-286-2025", "[NAS]-2025"),
+        ("046-454-286a.pdf", "[NAS]a.pdf"),
+        ("Tremblay046-454-286.pdf", "Tremblay[NAS].pdf"),
+        ("2025-04-30-046-454-286.pdf", "2025-04-30-[NAS].pdf"),
+        ("T1-2025-046-454-286.pdf", "T1-2025-[NAS].pdf"),
+        ("T1-046-454-286.pdf", "T1-[NAS].pdf"),
+        ("046-454-286-20250430.pdf", "[NAS]-20250430.pdf"),
+        # NAS temporaire : commence par 9
+        ("NAS: 912 345 675", "NAS: [NAS]"),
+        ("2025-900-123-456.pdf", "2025-[NAS].pdf"),
     ],
 )
 def test_masking_canadian_sin(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "Nom\tNAS\tVille\r\nTremblay\t046 454 286\tLaval\r\nRoy\tà venir\t\r\nCôté\t912345675\tGatineau\r\n",
+            "Nom\tNAS\tVille\r\nTremblay\t[NAS]\tLaval\r\nRoy\tà venir\t\r\nCôté\t[NAS]\tGatineau\r\n",
+        ),
+        ("Nom;SIN\nTremblay;046454286\nRoy;130692544", "Nom;SIN\nTremblay;[NAS]\nRoy;[NAS]"),
+        (
+            'Nom,"NAS",Ville\n"Tremblay, Jean","046454286",Laval\n"Roy, Anne",130 692 544,Gatineau',
+            'Nom,"NAS",Ville\n"Tremblay, Jean","[NAS]",Laval\n"Roy, Anne",[NAS],Gatineau',
+        ),
+        ("| Nom | NAS |\n|---|---|\n| Roy | 130 692 544 |", "| Nom | NAS |\n|---|---|\n| Roy | [NAS] |"),
+        ("NAS\r\n046454286\r\n130692544", "NAS\r\n[NAS]\r\n[NAS]"),
+        (
+            "Clients 2025\nNuméro d’assurance sociale (NAS)\tNom\n046454286\tTremblay\n130692544\tRoy",
+            "Clients 2025\nNuméro d’assurance sociale (NAS)\tNom\n[NAS]\tTremblay\n[NAS]\tRoy",
+        ),
+        # seule la colonne du NAS est touchée : le SIREN d'à côté reste lisible
+        (
+            "SIREN;Nom;NAS\n732829320;Dupont;046454286\n732 829 320;Roy;130692544",
+            "SIREN;Nom;NAS\n732829320;Dupont;[NAS]\n732 829 320;Roy;[NAS]",
+        ),
+    ],
+)
+def test_masking_canadian_sin_in_a_table_column(text, expected):
     assert mask(text) == expected
 
 
@@ -436,8 +489,19 @@ def test_masking_canadian_sin(text, expected):
         "Cousin 732 829 320",
         "sinon 732 829 320",
         "NAS Synology 732 829 320",  # serveur de fichiers
+        "NAS Synology ; 732829320",
+        "NAS (192.168.110.20)",  # adresse IP
+        "SIREN\tClient\tNAS\n732829320\tDupont\tDS920",
+        "| SIREN | NAS |\n|---|---|\n| 732829320 | DS920 |",
+        "Le NAS, puis le SIREN\n732829320",
+        "NAS;250;180;122",
+        "NAS / tél. 514 555 0100",
+        "NAS : 514-555-0100",
+        "514-555-0100, 1-514-555-0100",
         "Réf. 12-046-454-286",
         "046-454-286-01",
+        "2025-046-454-287.pdf",
+        "FA-2025-0412-046",
     ],
 )
 def test_masking_canadian_sin_keeps_other_numbers(text):

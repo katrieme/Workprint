@@ -74,8 +74,9 @@ qui avait été noté en plus.
 
 **À tous les niveaux, jamais** : les champs de mot de passe, la navigation privée, les logiciels
 exclus, les gestionnaires de mots de passe. Les IBAN, numéros de carte et de sécurité sociale sont
-enregistrés masqués (`[IBAN]`, `[CARTE]`, `[N° SÉCU]`), jamais en clair ; le NAS canadien aussi
-(`[NAS]`), s'il suit son libellé ou s'écrit avec des tirets. Voir [docs/RGPD.md](docs/RGPD.md).
+enregistrés masqués (`[IBAN]`, `[CARTE]`, `[N° SÉCU]`), jamais en clair. Le NAS canadien n'est masqué
+(`[NAS]`) que s'il suit son libellé, s'il est dans une colonne « NAS » ou « SIN », ou s'il est écrit avec
+des tirets ; sinon, il reste lisible. Voir [docs/RGPD.md](docs/RGPD.md).
 
 ## Le tableau de bord
 
